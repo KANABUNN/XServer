@@ -99,6 +99,16 @@ function roster_kintone_app_context(string $which): array
     ];
 }
 
+/**
+ * kintone のエラーメッセージを記録用に整える。ルックアップの失敗（GAIA_LO04）は送った値（学籍番号）を
+ * メッセージに含めるため伏せる（ジョブ・試行の記録に個人の識別子を残さない）。
+ */
+function roster_kintone_error_text(string $message): string
+{
+    $message = preg_replace('/の値「[^」]*」/u', 'の値「（省略）」', $message) ?? '';
+    return mb_substr($message, 0, 300, 'UTF-8');
+}
+
 /** 再送なしの1回だけの kintone REST 呼び出し */
 function roster_kintone_request(string $method, string $path, array $payload, array $contexts): array
 {
@@ -111,7 +121,7 @@ function roster_kintone_request(string $method, string $path, array $payload, ar
         $body = is_array($result['body'] ?? null) ? $result['body'] : [];
         if ($status < 200 || $status >= 300) {
             throw new RosterKintoneError(
-                'kintone APIがエラーを返しました。HTTP ' . $status . ' / ' . (string)($body['code'] ?? '') . ' ' . (string)($body['message'] ?? ''),
+                'kintone APIがエラーを返しました。HTTP ' . $status . ' / ' . (string)($body['code'] ?? '') . ' ' . roster_kintone_error_text((string)($body['message'] ?? '')),
                 $status,
                 (string)($body['code'] ?? ''),
                 is_array($body['errors'] ?? null) ? $body['errors'] : []
@@ -159,7 +169,7 @@ function roster_kintone_request(string $method, string $path, array $payload, ar
     $body = is_array($body) ? $body : [];
     if ($status < 200 || $status >= 300) {
         throw new RosterKintoneError(
-            'kintone APIがエラーを返しました。HTTP ' . $status . ' / ' . (string)($body['code'] ?? '') . ' ' . mb_substr((string)($body['message'] ?? ''), 0, 300, 'UTF-8'),
+            'kintone APIがエラーを返しました。HTTP ' . $status . ' / ' . (string)($body['code'] ?? '') . ' ' . roster_kintone_error_text((string)($body['message'] ?? '')),
             $status,
             (string)($body['code'] ?? ''),
             is_array($body['errors'] ?? null) ? $body['errors'] : []
@@ -763,6 +773,29 @@ function roster_kintone_officer_preflight(): array
             $writeBlockers[] = $def['required']
                 ? 'ID21：「' . $code . '」を必須にしてください（' . $def['label'] . 'は必須の役職です）。'
                 : 'ID21：「' . $code . '」の必須指定を解除してください（' . $def['label'] . 'を空席で保存できません）。';
+        }
+    }
+    // ルックアップを含む ID21 への書込みには、参照先（ID7・ID22）のトークンも要る（2026-12 試作アプリで確認。足りないと GAIA_LO04）。
+    // 参照先を読めないトークンの組合せでは lookup の設定が null で返るため、書込みと同じ組合せで取り直して確かめる
+    if ($errors === []) {
+        try {
+            $res = roster_kintone_request('GET', '/k/v1/app/form/fields.json', ['app' => $officerCtx['app_id']], roster_kintone_officer_write_contexts());
+            $withSources = is_array($res['properties'] ?? null) ? $res['properties'] : [];
+            $unreadable = [];
+            if (!is_array($withSources['group_id']['lookup'] ?? null)) {
+                $unreadable[] = 'ID7（公認団体）';
+            }
+            foreach (roster_officer_slot_definitions() as $def) {
+                if (!is_array($withSources[$def['student_field']]['lookup'] ?? null)) {
+                    $unreadable[] = 'ID22（登録者）';
+                    break;
+                }
+            }
+            if ($unreadable !== []) {
+                $writeBlockers[] = 'ID21：ルックアップの参照先（' . implode('・', $unreadable) . '）を、登録済みのトークンで読めません。書込みには参照先アプリのトークン（レコード閲覧）も必要です。';
+            }
+        } catch (RosterKintoneError $e) {
+            $writeBlockers[] = 'ID21：参照先のトークンを含めた接続を確認できませんでした（' . ($e->kintoneCode !== '' ? $e->kintoneCode : 'HTTP ' . $e->httpStatus) . '）。';
         }
     }
     $groupKey = $props['forms_current_group_key'] ?? null;

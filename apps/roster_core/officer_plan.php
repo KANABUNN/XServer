@@ -110,8 +110,14 @@ function roster_officer_classify_people(array $officers, array $rowsBySid, array
 {
     $assignments = roster_officer_assignments($officers);
     $order = array_map('strval', array_keys($assignments));
+    // kintone の検索・一意制約・ルックアップは大文字と小文字を区別する。小文字で登録された人も見つけて保留にするため、小文字の表記でも探す
+    $variants = [];
+    foreach ($order as $sid) {
+        $variants[] = $sid;
+        $variants[] = strtolower($sid);
+    }
     $found = [];
-    foreach (roster_kintone_find_people('student_id', $order) as $person) {
+    foreach (roster_kintone_find_people('student_id', $variants) as $person) {
         $found[roster_normalize_student_id($person['student_id'])][] = $person;
     }
     $declared = array_column($officers['people'] ?? [], null, 'student_id');
@@ -150,7 +156,18 @@ function roster_officer_classify_people(array $officers, array $rowsBySid, array
             $entry['notes'][] = $note;
             $blockers[] = $stepKey . '：' . $blocker;
         };
-        if (count($matches) > 1) {
+        // 正規化すると同じ学籍番号だが表記が違う登録者（小文字・空白入り）。ID21 からルックアップできず、
+        // 正しい表記で新規登録すると同じ人が2件になるため、登録者アプリで表記を直すまで保留する
+        $irregular = array_filter(
+            array_merge($matches, $input !== null ? ($byMail[mb_strtolower((string)$input['mail'], 'UTF-8')] ?? []) : []),
+            static fn(array $p): bool => (string)$p['student_id'] !== $sid && roster_normalize_student_id($p['student_id']) === $sid
+        ) !== [];
+        if ($irregular) {
+            $conflict(
+                '登録者アプリの学籍番号の表記（小文字・空白など）が提出と異なります。登録者アプリで学籍番号を直してから比較し直してください。',
+                '登録者の学籍番号の表記が提出と異なるため、役員反映を保留します。'
+            );
+        } elseif (count($matches) > 1) {
             $conflict('学籍番号が一致する登録者が複数あります。', '学籍番号が一致する登録者が複数あるため、役員反映を保留します。');
         } elseif (count($matches) === 1) {
             $person = $matches[0];
@@ -339,7 +356,7 @@ function roster_officer_build_plan(array $case, array $revision): ?array
 
     $clearLabels = array_column(array_filter($slots, static fn(array $s): bool => $s['operation'] === 'clear'), 'label');
     if ($clearLabels !== [] && !roster_config('officers.clear_enabled', false)) {
-        $writeBlockers[] = implode('・', $clearLabels) . '：空席にした枠の自動解除は、試作アプリで確認するまで無効です。役員台帳で手動で解除してから比較し直してください。';
+        $writeBlockers[] = implode('・', $clearLabels) . '：空席にした枠の自動解除が無効です（サーバー設定 clear_enabled）。役員台帳で手動で解除してから比較し直してください。';
     }
     $repSlot = array_column($slots, null, 'key')['representative'];
     $representative = [

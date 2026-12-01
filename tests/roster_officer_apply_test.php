@@ -407,6 +407,19 @@ $r = $run($a10['job_id']);
 check(($r['status'] ?? '') === 'failed' && $steps($a10['job_id'])['roster']['error_code'] === 'OFFICER_WRITE_BLOCKED' && $fake->writes === $writesBefore, '設定の世代が変わった accept は、ID20 も含めて書き込まずに停止', ['r' => $r, 'w' => $fake->writes - $writesBefore]);
 
 section('記録に個人情報を残さない');
+// 実機の GAIA_LO04 は送った値をメッセージに含める（2026-12 試作アプリで確認）。記録するメッセージでは値を伏せる
+$fake->inject = static fn($m, $p, $payload) => ($m === 'PUT' && (int)($payload['app'] ?? 0) === 21)
+    ? ['status' => 400, 'body' => ['code' => 'GAIA_LO04', 'message' => 'フィールド「representative_stundet_id」の値「BM001」が、ルックアップの参照先のフィールドにないか、またはアプリやフィールドの閲覧権限がありません。']]
+    : null;
+$e = null;
+try {
+    roster_kintone_request('PUT', '/k/v1/record.json', ['app' => 21, 'id' => 1, 'record' => []], [roster_kintone_app_context('officers')]);
+} catch (RosterKintoneError $e) {
+}
+$fake->inject = null;
+check($e instanceof RosterKintoneError && $e->kintoneCode === 'GAIA_LO04' && roster_kintone_classify($e, true) === 'validation'
+    && !str_contains($e->getMessage(), 'BM001') && str_contains($e->getMessage(), 'representative_stundet_id'),
+    'ルックアップ失敗のメッセージから送った学籍番号を伏せる（フィールドコードは残し、入力エラーとして扱う）', $e?->getMessage());
 $texts = implode("\n", array_merge(
     array_map('strval', $pdo->query('SELECT CONCAT_WS(" ", step_key, error_code, error_message) FROM roster_apply_steps')->fetchAll(PDO::FETCH_COLUMN) ?: []),
     array_map('strval', $pdo->query('SELECT CONCAT_WS(" ", step_key, message, detail_json) FROM roster_apply_attempts')->fetchAll(PDO::FETCH_COLUMN) ?: [])

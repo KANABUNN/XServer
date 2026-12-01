@@ -31,6 +31,8 @@ final class FakeKintone
     public bool $newFieldsPresent = true;
     /** @var null|callable(string,string,array,FakeKintone):mixed */
     public $inject = null;
+    /** 第2段階: ID7・ID22 のトークンにルックアップ参照先の閲覧権限があるか（false で権限不足を再現する） */
+    public bool $lookupSourcesReadable = true;
     public array $groups = [
         ['id' => 'CA056', 'name' => '福工大謎解きサークル', 'rank' => '同好会', 'status' => '活動中', 'mail' => 'nazo@example.jp'],
         ['id' => 'CA001', 'name' => 'アイスホッケー', 'rank' => '部', 'status' => '活動中', 'mail' => 'hockey@example.jp'],
@@ -112,7 +114,7 @@ final class FakeKintone
             return ['status' => 200, 'body' => ['records' => $this->queryOfficers((string)$payload['query'])]];
         }
         if ($method === 'GET' && $path === '/k/v1/app/form/fields.json' && in_array((int)$payload['app'], [21, 22], true)) {
-            return ['status' => 200, 'body' => ['properties' => (int)$payload['app'] === 22 ? $this->peopleFields() : $this->officerFields()]];
+            return ['status' => 200, 'body' => ['properties' => (int)$payload['app'] === 22 ? $this->peopleFields() : $this->officerFields($tokens >= 3 && $this->lookupSourcesReadable)]];
         }
         if ($method === 'GET' && $path === '/k/v1/records.json' && (int)$payload['app'] === 7 && preg_match('/\bid = "([^"]+)"/', (string)$payload['query'], $match) === 1) {
             $out = [];
@@ -285,7 +287,8 @@ final class FakeKintone
                 }
                 $matches = array_values(array_filter($this->people, static fn(array $p): bool => (string)$p['student_id'] === $value));
                 if (count($matches) !== 1) {
-                    return ['status' => 400, 'body' => ['code' => 'GAIA_LO04', 'message' => 'ルックアップの参照先から値をコピーできません。', 'errors' => ['record.' . $code . '.value' => ['messages' => ['一致するレコードがありません。']]]]];
+                    // 実機の形（2026-12 試作アプリで確認）：errors はなく、message にフィールドコードと値が入る
+                    return ['status' => 400, 'body' => ['code' => 'GAIA_LO04', 'message' => 'フィールド「' . $code . '」の値「' . $value . '」が、ルックアップの参照先のフィールドにないか、またはアプリやフィールドの閲覧権限がありません。']];
                 }
                 $record['slots'][$code] = $value;
                 $record['slots'][$prefix . '_name'] = $matches[0]['family_name'] . $matches[0]['personal_name'];
@@ -319,8 +322,9 @@ final class FakeKintone
             return ['status' => 404, 'body' => ['code' => 'GAIA_RE01', 'message' => 'not found']];
         }
         $this->writes++;
-        if ($tokens < 3) {
-            return ['status' => 403, 'body' => ['code' => 'GAIA_NO01', 'message' => 'lookup app token missing']];
+        if ($tokens < 3 || !$this->lookupSourcesReadable) {
+            // 実機（2026-12 試作アプリで確認）：参照先のトークンが足りないと権限エラーではなく GAIA_LO04 になる
+            return ['status' => 400, 'body' => ['code' => 'GAIA_LO04', 'message' => 'フィールド「group_id」の値「' . (string)($payload['record']['group_id']['value'] ?? '') . '」が、ルックアップの参照先のフィールドにないか、またはアプリやフィールドの閲覧権限がありません。']];
         }
         $values = [];
         foreach ((array)($payload['record'] ?? []) as $code => $field) {
@@ -414,10 +418,12 @@ final class FakeKintone
         return $fields;
     }
 
-    private function officerFields(): array
+    /** 実機では、参照先アプリの閲覧権限があるトークンを含めたときだけ lookup の設定が返り、それ以外は null */
+    private function officerFields(bool $lookupVisible = false): array
     {
+        $lookup = static fn(string $app, string $key): ?array => $lookupVisible ? ['relatedApp' => ['app' => $app], 'relatedKeyField' => $key] : null;
         $fields = [
-            'group_id' => ['type' => 'SINGLE_LINE_TEXT', 'lookup' => null],
+            'group_id' => ['type' => 'SINGLE_LINE_TEXT', 'lookup' => $lookup('7', 'id')],
             'group_name' => ['type' => 'SINGLE_LINE_TEXT'],
             'group_org' => ['type' => 'ORGANIZATION_SELECT'],
             'register_date' => ['type' => 'DATE'],
@@ -426,7 +432,7 @@ final class FakeKintone
             $required = $this->officerFieldsMigrated
                 ? in_array($prefix, ['representative', 'deputy_representative_1', 'accountant'], true)
                 : in_array($prefix, ['representative', 'accountant', 'general_affairs_1'], true);
-            $fields[$prefix . '_stundet_id'] = ['type' => 'SINGLE_LINE_TEXT', 'lookup' => null, 'required' => $required];
+            $fields[$prefix . '_stundet_id'] = ['type' => 'SINGLE_LINE_TEXT', 'lookup' => $lookup('22', 'student_id'), 'required' => $required];
             $fields[$prefix . '_name'] = ['type' => 'SINGLE_LINE_TEXT', 'required' => $required];
             $fields[$prefix . '_mail'] = ['type' => 'LINK', 'required' => $required];
         }
