@@ -33,6 +33,8 @@ final class FakeKintone
     public $inject = null;
     /** 第2段階: ID7・ID22 のトークンにルックアップ参照先の閲覧権限があるか（false で権限不足を再現する） */
     public bool $lookupSourcesReadable = true;
+    /** ID21 に group_status（ID7 の活動状況のコピー）がある本番の形（2026-12-02 に本番 ID21 へ追加） */
+    public bool $officerStatusCopy = false;
     public array $groups = [
         ['id' => 'CA056', 'name' => '福工大謎解きサークル', 'rank' => '同好会', 'status' => '活動中', 'mail' => 'nazo@example.jp'],
         ['id' => 'CA001', 'name' => 'アイスホッケー', 'rank' => '部', 'status' => '活動中', 'mail' => 'hockey@example.jp'],
@@ -134,6 +136,7 @@ final class FakeKintone
                 '$id' => ['value' => (string)($i + 1)], '$revision' => ['value' => '1'],
                 'id' => ['value' => $g['id']], 'name' => ['value' => $g['name']], 'rank' => ['value' => $g['rank']],
                 'status' => ['value' => $g['status']], 'mail' => ['value' => $g['mail']],
+                'org' => ['value' => array_map(static fn(string $c): array => ['code' => $c, 'name' => $c], $g['org'] ?? [$g['id']])],
             ], $this->groups, array_keys($this->groups));
             return ['status' => 200, 'body' => ['records' => str_contains((string)$payload['query'], 'offset 0') ? $records : []]];
         }
@@ -262,6 +265,9 @@ final class FakeKintone
         if (isset($record['group_key'])) {
             $row['forms_current_group_key'] = ['value' => $record['group_key']];
         }
+        if ($this->officerStatusCopy) {
+            $row['group_status'] = ['value' => $record['group_status'] ?? ''];
+        }
         foreach ($record['slots'] ?? [] as $code => $value) {
             $row[$code] = ['value' => $value];
         }
@@ -275,6 +281,16 @@ final class FakeKintone
             $value = (string)$value;
             if ($code === 'forms_current_group_key') {
                 $record['group_key'] = $value;
+            } elseif ($code === 'group_id') {
+                // 団体のルックアップ：キーを送るたびに ID7 の現在値を団体名・組織（・活動状況）へコピーし直す
+                $group = array_values(array_filter($this->groups, static fn(array $g): bool => $g['id'] === rtrim($value, ' ')))[0] ?? null;
+                if ($group === null) {
+                    return ['status' => 400, 'body' => ['code' => 'GAIA_LO04', 'message' => 'フィールド「group_id」の値「' . $value . '」が、ルックアップの参照先のフィールドにないか、またはアプリやフィールドの閲覧権限がありません。']];
+                }
+                $record['group_id'] = $value;
+                $record['group_name'] = $group['name'];
+                $record['group_org'] = $group['org'] ?? [$group['id']];
+                $record['group_status'] = $group['status'];
             } elseif ($code === 'register_date') {
                 $record['register_date'] = $value;
             } elseif (str_ends_with($code, '_stundet_id')) {
@@ -392,7 +408,13 @@ final class FakeKintone
 
     private function queryOfficers(string $query): array
     {
-        preg_match('/group_id = "([^"]+)"/', $query, $m);
+        if (preg_match('/group_id = "([^"]+)"/', $query, $m) !== 1) {
+            // 全件の一覧（order by $id asc limit 500 offset N）
+            $all = $this->officerRecords;
+            usort($all, static fn(array $a, array $b): int => (int)$a['id'] <=> (int)$b['id']);
+            $offset = preg_match('/offset (\d+)/', $query, $o) === 1 ? (int)$o[1] : 0;
+            return array_map(fn(array $r): array => $this->exportOfficer($r), array_slice($all, $offset, 500));
+        }
         $out = [];
         foreach ($this->officerRecords as $record) {
             if ($record['group_id'] === ($m[1] ?? '')) {
@@ -425,12 +447,22 @@ final class FakeKintone
     private function officerFields(bool $lookupVisible = false): array
     {
         $lookup = static fn(string $app, string $key): ?array => $lookupVisible ? ['relatedApp' => ['app' => $app], 'relatedKeyField' => $key] : null;
+        $groupLookup = $lookup('7', 'id');
+        if ($groupLookup !== null) {
+            $groupLookup['fieldMappings'] = [['field' => 'group_name', 'relatedField' => 'name'], ['field' => 'group_org', 'relatedField' => 'org']];
+            if ($this->officerStatusCopy) {
+                $groupLookup['fieldMappings'][] = ['field' => 'group_status', 'relatedField' => 'status'];
+            }
+        }
         $fields = [
-            'group_id' => ['type' => 'SINGLE_LINE_TEXT', 'lookup' => $lookup('7', 'id')],
+            'group_id' => ['type' => 'SINGLE_LINE_TEXT', 'lookup' => $groupLookup],
             'group_name' => ['type' => 'SINGLE_LINE_TEXT'],
             'group_org' => ['type' => 'ORGANIZATION_SELECT'],
             'register_date' => ['type' => 'DATE'],
         ];
+        if ($this->officerStatusCopy) {
+            $fields['group_status'] = ['type' => 'SINGLE_LINE_TEXT'];
+        }
         foreach (['representative', 'deputy_representative_1', 'deputy_representative_2', 'accountant', 'deputy_accountant_1', 'deputy_accountant_2', 'general_affairs_1', 'general_affairs_2', 'general_affairs_3'] as $prefix) {
             $required = $this->officerFieldsMigrated
                 ? in_array($prefix, ['representative', 'deputy_representative_1', 'accountant'], true)

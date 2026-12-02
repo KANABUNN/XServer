@@ -43,11 +43,13 @@ if ($checkFields) {
 }
 $heartbeat = null;
 $directory = null;
+$ledgerRefresh = null;
 $jobCounts = [];
 $dbError = '';
 try {
     $pdo = roster_db();
     $heartbeat = roster_worker_heartbeat_status($pdo);
+    $ledgerRefresh = roster_ledger_refresh_status($pdo);
     $directory = roster_directory_status($pdo);
     $jobCounts = $pdo->query('SELECT status, COUNT(*) AS n FROM roster_apply_jobs GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
 } catch (Throwable $e) {
@@ -116,6 +118,48 @@ kintone_render_flash();
           <div><dt><?= kintone_h(roster_apply_state_label($s)) ?></dt><dd class="num"><?= (int)($jobCounts[$s] ?? 0) ?></dd></div>
         <?php endforeach; ?>
       </dl>
+      <?php if (is_array($ledgerRefresh)): ?>
+        <?php
+          $lr = $ledgerRefresh;
+          $lrSummary = is_array($lr['summary']) ? $lr['summary'] : [];
+          $lrTone = match ($lr['status']) { 'ok' => 'success', 'retry' => 'warning', 'running' => 'info', '' => '', default => 'danger' };
+          $lrLabel = match ($lr['status']) { 'ok' => '正常', 'retry' => '一部は次回に再試行', 'running' => '実行中', '' => '未実行', default => 'エラー' };
+          if ($lr['status'] === 'ok' && (!empty($lrSummary['failed']) || !empty($lrSummary['missing_group']))) {
+              // 再試行しても直らない失敗（必須項目が空など）や ID7 にない団体は、kintone 側での確認が必要
+              [$lrTone, $lrLabel] = ['warning', '完了（要確認あり）'];
+          }
+          $lrReasons = [
+              'validation' => '入力チェックで保存できない（必須項目が空など）',
+              'lookup' => 'ルックアップの参照先が見つからない',
+              'revision_changed' => '読込み後に別の更新があった（次回に再試行）',
+              'permission' => 'APIトークンの権限不足',
+              'server' => 'kintone 側の一時的な失敗（次回に再試行）',
+              'transport' => '通信エラー（次回に再試行）',
+          ];
+        ?>
+        <div class="stack">
+          <div class="cluster">
+            <span class="text-sm"><strong>役員台帳（ID21）の団体情報の取り直し</strong></span>
+            <?php if (!$lr['enabled']): ?><?= kt_roster_badge('無効', '') ?><?php else: ?><?= kt_roster_badge($lrLabel, $lrTone) ?><?php endif; ?>
+            <span class="text-sm">最終実行: <?= kintone_h((string)($lr['row']['last_finished_at'] ?? $lr['row']['last_started_at'] ?? '記録なし')) ?></span>
+          </div>
+          <?php if ($lrSummary !== []): ?>
+            <dl class="dl dl--grid">
+              <div><dt>確認したレコード</dt><dd class="num"><?= (int)($lrSummary['checked'] ?? 0) ?></dd></div>
+              <div><dt>ID7 と違った</dt><dd class="num"><?= (int)($lrSummary['outdated'] ?? 0) ?></dd></div>
+              <div><dt>送り直した</dt><dd class="num"><?= (int)($lrSummary['updated'] ?? 0) ?></dd></div>
+              <div><dt>反映待ちで次回へ</dt><dd class="num"><?= count((array)($lrSummary['busy'] ?? [])) ?></dd></div>
+            </dl>
+            <?php foreach ((array)($lrSummary['failed'] ?? []) as $f): ?>
+              <p class="text-sm"><?= kt_roster_badge('保存できない', !empty($f['retryable']) ? 'warning' : 'danger') ?> <?= kintone_h((string)($f['group'] ?? '')) ?>：<?= kintone_h(($lrReasons[(string)($f['reason'] ?? '')] ?? 'エラー') . ' ' . (string)($f['code'] ?? '')) ?><?= !empty($f['fields']) ? '（' . kintone_h(implode('・', array_map('strval', (array)$f['fields']))) . '）' : '' ?></p>
+            <?php endforeach; ?>
+            <?php if (!empty($lrSummary['missing_group'])): ?><p class="text-sm"><?= kt_roster_badge('ID7 にない団体', 'warning') ?> <?= kintone_h(implode('・', array_map('strval', (array)$lrSummary['missing_group']))) ?></p><?php endif; ?>
+            <?php if (!empty($lrSummary['error'])): ?><div class="alert alert--danger"><?= fitsc_icon('alert-circle') ?><div class="alert__body"><?= kintone_h((string)$lrSummary['error']) ?></div></div><?php endif; ?>
+          <?php endif; ?>
+          <p class="small-note">ID7 の団体名・組織・活動状況が変わった団体について、ID21 の団体識別記号を送り直してコピーを更新します（反映ワーカーの中で <?= (int)$lr['interval_minutes'] ?> 分ごと。反映待ちの団体は飛ばして次回に回します）。必須項目が空のレコードは kintone が保存を断るため、上に「保存できない」と表示します。設定 roster.officers.ledger_refresh.enabled で有効にします。今すぐ実行するとき：</p>
+          <code class="code-block allow-select">/usr/bin/php <?= kintone_h($projectRoot) ?>/apps/jobs/roster_kintone_apply.php --refresh-ledger</code>
+        </div>
+      <?php endif; ?>
       <p class="small-note">cron（5分ごとの例）：</p>
       <code class="code-block allow-select">*/5 * * * * /usr/bin/php <?= kintone_h($projectRoot) ?>/apps/jobs/roster_kintone_apply.php &gt;&gt; <?= kintone_h($projectRoot) ?>/apps/kintone_core/storage/roster_worker_cron.log 2&gt;&amp;1</code>
     </div>
