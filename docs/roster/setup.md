@@ -43,6 +43,18 @@
 
 省略した項目は `apps/roster_core/bootstrap.php` の `roster_default_config()` の値になる（フィールドコード、確認コードの有効期限15分・入力5回まで、団体確認の有効時間4時間、再試行の間隔など）。
 
+役員台帳（ID21）の団体情報（団体名・組織・活動状況のコピー）を ID7 から定期的に取り直すときは、`officers` に次を追記する（既定は無効。仕組みは [phase2.md](phase2.md) の「団体情報の取り直し」）。
+
+```php
+'officers' => [
+    // write_enabled など既存の設定はそのまま
+    'ledger_refresh' => [
+        'enabled' => true,
+        // 省略時: interval_minutes 1440（1日）、retry_minutes 60、max_updates 100
+    ],
+],
+```
+
 ## 3. kintone ID20 にフィールドを追加する
 
 ID20「部員名簿」のテーブル `list`（部員名簿）の中に、次の3項目を追加する。いずれも**必須にしない・初期値なし**にする（状態が未設定の既存行があると、必須では更新できず、初期値があると未確認の値が確定してしまうため）。

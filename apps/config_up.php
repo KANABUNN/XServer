@@ -404,6 +404,10 @@ return [
         'officers' => [
             'write_enabled' => false, // true でも、書込み先は「反映・接続の確認」で指定した団体・フォーム・年度だけ
             'clear_enabled' => false, // 空席の自動解除（試作アプリで確認済み）。ID21 の総務1の必須を解除してから true にする
+            // ID21 の団体名・組織・活動状況のコピーを ID7 から定期的に取り直す（反映ワーカーの中で1日1回。docs/roster/phase2.md）
+            'ledger_refresh' => [
+                'enabled' => false,
+            ],
         ],
         'verification' => [
             'mail_transport' => 'smtp',

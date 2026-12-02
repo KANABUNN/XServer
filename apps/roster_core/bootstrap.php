@@ -73,6 +73,14 @@ function roster_default_config(): array
             'person_mail_domains' => ['bene.fit.ac.jp', 'fit.ac.jp'],
             'org_depend_states' => ['有', '無'],
             'min_active_members' => 5, // 新幹部部員名簿の提出に必要な「入部」「在籍」の人数
+            // ID21 の団体情報（group_id のルックアップがコピーする団体名・組織・活動状況）を ID7 から定期的に取り直す。
+            // 反映ワーカーの中で実行し、ID7 と違うレコードだけ group_id を再送する（apps/roster_core/ledger_refresh.php）
+            'ledger_refresh' => [
+                'enabled' => false,
+                'interval_minutes' => 1440, // 正常に終わった後の間隔
+                'retry_minutes' => 60,      // 反映待ちで飛ばした団体・一時的な失敗があった後の間隔
+                'max_updates' => 100,       // 1回に再送する上限
+            ],
         ],
         'rules' => [
             'max_rows' => 500,
@@ -208,5 +216,6 @@ require_once __DIR__ . '/directory.php';
 require_once __DIR__ . '/case_service.php';
 require_once __DIR__ . '/officer_plan.php';
 require_once __DIR__ . '/officer_apply.php';
+require_once __DIR__ . '/ledger_refresh.php';
 require_once __DIR__ . '/verification.php';
 require_once __DIR__ . '/worker.php';

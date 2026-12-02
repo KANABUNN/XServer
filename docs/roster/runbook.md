@@ -60,7 +60,11 @@
 php apps/jobs/roster_kintone_apply.php                # 通常の実行（cron と同じ）
 php apps/jobs/roster_kintone_apply.php --job=123      # 指定ジョブだけ（accept の有効性確認は同じ）
 php apps/jobs/roster_kintone_apply.php --refresh-groups
+php apps/jobs/roster_kintone_apply.php --refresh-ledger   # ID21 の団体情報を ID7 から今すぐ取り直す（有効のときだけ）
+php apps/jobs/roster_kintone_apply.php --skip-ledger      # 通常の実行で、団体情報の取り直しだけを行わない
 ```
+
+- 団体情報の取り直しは、有効なら通常の実行の中で1日1回行う（`--job` の実行では行わない）。結果は「反映・接続の確認」の反映ワーカー欄に出る。「保存できない」は ID21 の必須項目が空のレコード、「ID7 にない団体」は ID7 に団体識別記号がないレコード。どちらも kintone 側で直すと次回に更新される。
 
 - 出力は1行の JSON（処理したジョブと結果）。cron のログは `apps/kintone_core/storage/roster_worker_cron.log`、詳細は `apps/kintone_core/storage/kintone_manager.log`（`[roster]` 行。部員の個人情報は書かない）。
 - ワーカーが書込み送信後に止まった場合、期限付きロック（10分）が切れた後に「結果確認待ち」になり、照合してから再処理する。送信前に止まった場合は反映待ちに戻る。

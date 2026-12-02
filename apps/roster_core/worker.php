@@ -21,10 +21,8 @@ function roster_worker_lock_file(): string
     return $path !== '' ? $path : kintone_storage_root() . '/roster_worker.lock';
 }
 
-/**
- * @param array{only_job_id?:int, skip_directory?:bool, max_jobs?:int, worker_name?:string} $opts
- */
-function roster_worker_run(array $opts = []): array
+/** 反映ワーカーのロックを取る（別のワーカーが実行中なら null）。ID21 の団体情報の手動取り直しも同じロックで直列化する */
+function roster_worker_acquire_lock(): mixed
 {
     $lockPath = roster_worker_lock_file();
     kintone_ensure_dir(dirname($lockPath), 0700);
@@ -34,9 +32,29 @@ function roster_worker_run(array $opts = []): array
     }
     if (!flock($fp, LOCK_EX | LOCK_NB)) {
         fclose($fp);
+        return null;
+    }
+    return $fp;
+}
+
+function roster_worker_release_lock(mixed $fp): void
+{
+    if (is_resource($fp)) {
+        flock($fp, LOCK_UN);
+        fclose($fp);
+    }
+}
+
+/**
+ * @param array{only_job_id?:int, skip_directory?:bool, skip_ledger?:bool, max_jobs?:int, worker_name?:string} $opts
+ */
+function roster_worker_run(array $opts = []): array
+{
+    $fp = roster_worker_acquire_lock();
+    if ($fp === null) {
         return ['status' => 'locked', 'message' => '別のワーカーが実行中です。'];
     }
-    $summary = ['status' => 'ok', 'recovered' => 0, 'processed' => [], 'directory' => null, 'purged_verifications' => 0];
+    $summary = ['status' => 'ok', 'recovered' => 0, 'processed' => [], 'directory' => null, 'ledger' => null, 'purged_verifications' => 0];
     $pdo = roster_db();
     roster_worker_heartbeat($pdo, 'start');
     try {
@@ -53,7 +71,19 @@ function roster_worker_run(array $opts = []): array
             }
             $summary['purged_verifications'] = roster_purge_old_verifications($pdo);
         }
-        $max = max(1, (int)($opts['max_jobs'] ?? roster_config('worker.max_jobs_per_run', 20)));
+        // ID21 の団体情報（団体名・組織・活動状況のコピー）を ID7 から取り直す。ジョブ指定の実行（画面の「今すぐ反映」など）では行わない
+        if ((int)($opts['only_job_id'] ?? 0) === 0 && empty($opts['skip_ledger'])) {
+            try {
+                $ledgerSettings = roster_ledger_refresh_settings();
+                if (roster_ledger_refresh_status($pdo, $ledgerSettings)['is_due']) {
+                    $summary['ledger'] = roster_ledger_refresh_brief(roster_ledger_refresh_run($pdo, $ledgerSettings));
+                }
+            } catch (Throwable $e) {
+                $summary['ledger'] = ['error' => mb_substr($e->getMessage(), 0, 300, 'UTF-8')];
+                roster_log('warning', 'ledger refresh failed', ['error' => $e->getMessage()]);
+            }
+        }
+        $max =max(1, (int)($opts['max_jobs'] ?? roster_config('worker.max_jobs_per_run', 20)));
         $onlyJobId = (int)($opts['only_job_id'] ?? 0);
         for ($i = 0; $i < $max; $i++) {
             $claim = roster_worker_claim($pdo, $onlyJobId > 0 ? $onlyJobId : null, (string)($opts['worker_name'] ?? ''));
@@ -72,8 +102,7 @@ function roster_worker_run(array $opts = []): array
         roster_log('error', 'worker failed', ['error' => $e->getMessage()]);
         roster_worker_heartbeat($pdo, 'error', $summary);
     } finally {
-        flock($fp, LOCK_UN);
-        fclose($fp);
+        roster_worker_release_lock($fp);
     }
     return $summary;
 }
@@ -90,6 +119,7 @@ function roster_worker_heartbeat(PDO $pdo, string $status, array $summary = []):
             'recovered' => $summary['recovered'] ?? 0,
             'processed' => array_map(static fn(array $p): string => '#' . ($p['job_id'] ?? '?') . ':' . ($p['status'] ?? '?'), $summary['processed'] ?? []),
             'directory' => $summary['directory'] ?? null,
+            'ledger' => $summary['ledger'] ?? null,
             'error' => $summary['error'] ?? null,
         ];
         $pdo->prepare('UPDATE roster_worker_heartbeats SET last_finished_at = :now, last_status = :status, last_summary = :summary WHERE worker_key = :key')->execute([
