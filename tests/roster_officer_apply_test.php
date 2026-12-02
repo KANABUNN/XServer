@@ -406,6 +406,30 @@ $writesBefore = $fake->writes;
 $r = $run($a10['job_id']);
 check(($r['status'] ?? '') === 'failed' && $steps($a10['job_id'])['roster']['error_code'] === 'OFFICER_WRITE_BLOCKED' && $fake->writes === $writesBefore, '設定の世代が変わった accept は、ID20 も含めて書き込まずに停止', ['r' => $r, 'w' => $fake->writes - $writesBefore]);
 
+section('学籍番号の末尾に空白がある登録者（本番 ID22 にある形）');
+// 実機の kintone は末尾の半角空白を無視して照合し、ルックアップ先（ID21）にも参照元の値を空白付きでコピーする（2026-12 試作アプリで確認）
+$i = array_search('BM006', array_column($fake->people, 'student_id'), true);
+$fake->people[$i]['student_id'] = 'BM006 ';
+foreach ($fake->officerRecords as &$rec) {
+    if ($rec['group_id'] === 'CA056') {
+        $rec['slots']['representative_stundet_id'] = 'BM006 ';
+        $rec['slots']['representative_name'] = '旧姓六郎';  // コピーが古い（keep 枠で取り直す）
+    }
+}
+unset($rec);
+$changesBefore = count($events('CA056', 'change'));
+$s11 = $submit($form, $rows10, $off10, 'CA056');
+$plan11 = $planFor($s11);
+$rep11 = array_column($plan11['people'], null, 'student_id')['BM006'] ?? [];
+check($plan11['writable'] === true && ($rep11['operation'] ?? '') === 'reference' && $plan11['representative']['changed'] === false,
+    '末尾の空白だけが違う学籍番号は同じ人として参照し、代表者の交代にしない', ['wb' => $plan11['write_blockers'], 'b' => $plan11['blockers'], 'op' => $rep11['operation'] ?? null]);
+$a11 = $accept($s11);
+$r = $run($a11['job_id']);
+$led11 = $ledgerOf('CA056')[0];
+check(($r['status'] ?? '') === 'applied' && $steps($a11['job_id'])['ledger']['status'] === 'verified' && $led11['slots']['representative_stundet_id'] === 'BM006 ',
+    'ルックアップ先に空白付きの値がコピーされても、読戻しで確認済みになる', ['r' => $r, 'ledger' => $steps($a11['job_id'])['ledger']['error_code']]);
+check($led11['slots']['representative_name'] === '部員六郎' && count($events('CA056', 'change')) === $changesBefore, 'コピーは取り直すが、交代の履歴は増えない', ['name' => $led11['slots']['representative_name'], 'history' => $history('CA056')]);
+
 section('記録に個人情報を残さない');
 // 実機の GAIA_LO04 は送った値をメッセージに含める（2026-12 試作アプリで確認）。記録するメッセージでは値を伏せる
 $fake->inject = static fn($m, $p, $payload) => ($m === 'PUT' && (int)($payload['app'] ?? 0) === 21)

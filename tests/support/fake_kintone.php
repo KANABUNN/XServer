@@ -237,7 +237,7 @@ final class FakeKintone
             $values[$code] = (string)($field['value'] ?? '');
         }
         foreach ($this->people as $person) {
-            if ((string)$person['student_id'] === ($values['student_id'] ?? '')) {
+            if (rtrim((string)$person['student_id'], ' ') === rtrim((string)($values['student_id'] ?? ''), ' ')) {
                 return $this->duplicateError('student_id');
             }
             if (strtolower((string)$person['mail']) === strtolower($values['mail'] ?? '')) {
@@ -285,12 +285,13 @@ final class FakeKintone
                     $record['slots'][$prefix . '_mail'] = '';
                     continue;
                 }
-                $matches = array_values(array_filter($this->people, static fn(array $p): bool => (string)$p['student_id'] === $value));
+                // 実機（2026-12 試作アプリで確認）：末尾の半角空白は無視して照合し、キーには参照元の値（空白付き）をコピーする
+                $matches = array_values(array_filter($this->people, static fn(array $p): bool => rtrim((string)$p['student_id'], ' ') === rtrim($value, ' ')));
                 if (count($matches) !== 1) {
                     // 実機の形（2026-12 試作アプリで確認）：errors はなく、message にフィールドコードと値が入る
                     return ['status' => 400, 'body' => ['code' => 'GAIA_LO04', 'message' => 'フィールド「' . $code . '」の値「' . $value . '」が、ルックアップの参照先のフィールドにないか、またはアプリやフィールドの閲覧権限がありません。']];
                 }
-                $record['slots'][$code] = $value;
+                $record['slots'][$code] = (string)$matches[0]['student_id'];
                 $record['slots'][$prefix . '_name'] = $matches[0]['family_name'] . $matches[0]['personal_name'];
                 $record['slots'][$prefix . '_mail'] = (string)$matches[0]['mail'];
             }
@@ -380,7 +381,9 @@ final class FakeKintone
         preg_match_all('/"([^"]*)"/', $m[2], $values);
         $out = [];
         foreach ($this->people as $person) {
-            if (in_array((string)$person[$m[1]], $values[1], true)) {
+            // 実機の学籍番号の検索は末尾の半角空白を無視する（大文字・小文字は区別する）。メールは未確認なので完全一致のまま
+            $trim = static fn(string $v): string => $m[1] === 'student_id' ? rtrim($v, ' ') : $v;
+            if (in_array($trim((string)$person[$m[1]]), array_map($trim, $values[1]), true)) {
                 $out[] = $this->exportPerson($person);
             }
         }

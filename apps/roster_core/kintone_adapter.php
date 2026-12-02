@@ -646,13 +646,24 @@ function roster_kintone_find_people(string $field, array $values): array
     return $people;
 }
 
+/**
+ * kintone から読んだ学籍番号。kintone は検索・値の重複禁止・ルックアップで末尾の半角空白を無視するが、
+ * 値は空白付きのまま保存し、ルックアップ先（ID21）にも参照元の値を空白付きでコピーする（2026-12 試作アプリで確認）。
+ * 登録者の照合では kintone と同じく末尾の半角空白だけを除く。先頭・途中の空白や小文字は kintone でも別の値なので残し、
+ * 比較で「表記が違う」として保留にする（ID21 の学籍番号は roster_normalize_student_id で比べている）。
+ */
+function roster_kintone_student_id(string $value): string
+{
+    return rtrim($value, ' ');
+}
+
 function roster_kintone_normalize_person(array $record): array
 {
     $get = static fn(string $code): string => (string)($record[$code]['value'] ?? '');
     return [
         'record_id' => (int)$get('$id'),
         'revision' => (int)$get('$revision'),
-        'student_id' => $get('student_id'),
+        'student_id' => roster_kintone_student_id($get('student_id')),
         'family_name' => $get('family_name'),
         'personal_name' => $get('personal_name'),
         'name' => $get('name'),
