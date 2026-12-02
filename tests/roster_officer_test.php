@@ -294,6 +294,13 @@ check(array_column($plan['people'], null, 'student_id')['BM001']['operation'] ==
 $fake->people[0]['student_id'] = 'BM 001';
 $plan = $planFor($s1);
 check(array_column($plan['people'], null, 'student_id')['BM001']['operation'] === 'review' && has_message($plan['blockers'], '表記が提出と異なる'), '空白入りの学籍番号もメールの一致から見つけて保留', $plan['blockers']);
+// 末尾の半角空白は kintone 自身が検索・重複禁止・ルックアップで無視する（先頭の空白は無視しない）
+$fake->people[0]['student_id'] = 'BM001 ';
+$plan = $planFor($s1);
+check(array_column($plan['people'], null, 'student_id')['BM001']['operation'] === 'reference' && !has_message($plan['blockers'], '表記が提出と異なる'), '末尾の空白だけの違いは kintone と同じく同じ学籍番号として参照する', $plan['blockers']);
+$fake->people[0]['student_id'] = ' BM001';
+$plan = $planFor($s1);
+check(array_column($plan['people'], null, 'student_id')['BM001']['operation'] === 'review' && has_message($plan['blockers'], '表記が提出と異なる'), '先頭の空白は kintone でも別の値なので保留', $plan['blockers']);
 $fake->people[0]['student_id'] = 'BM001';
 $fake->people[0]['depend'] = '電気工学科';
 $fake->people[0]['org_depend_state'] = '有';
