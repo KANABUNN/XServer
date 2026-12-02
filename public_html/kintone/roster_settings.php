@@ -81,7 +81,7 @@ kintone_render_flash();
   <section class="card">
     <div class="card__header"><div class="card__title"><?= fitsc_icon('cloud') ?>kintone 接続</div><?php if ($isAdmin): ?><a class="btn btn--ghost btn--sm" href="settings.php"><?= fitsc_icon('settings') ?>アプリ設定</a><?php endif; ?></div>
     <div class="card__body stack">
-      <?php foreach ([[$rosterKey, 'ID20 部員名簿（反映先）', '閲覧・追加・編集'], [$groupKey, 'ID7 公認団体・組織（団体一覧・ルックアップ参照）', '閲覧'], [$peopleKey, 'ID22 登録者（第2段階・役員の照合）', '閲覧'], [$officerKey, 'ID21 役員台帳（第2段階・役職の比較）', '閲覧']] as [$key, $label, $perm]): $app = $apps[$key] ?? null; ?>
+      <?php foreach ([[$rosterKey, 'ID20 部員名簿（反映先）', '閲覧・追加・編集'], [$groupKey, 'ID7 公認団体・組織（団体一覧・ルックアップ参照）', '閲覧'], [$peopleKey, 'ID22 登録者（第2段階・役員の照合と追加）', '閲覧・追加'], [$officerKey, 'ID21 役員台帳（第2段階・役職の反映）', '閲覧・追加・編集']] as [$key, $label, $perm]): $app = $apps[$key] ?? null; ?>
         <div class="list-item">
           <span class="list-item__icon"><?= fitsc_icon('database', 'ico--sm') ?></span>
           <span class="list-item__main">
@@ -97,7 +97,7 @@ kintone_render_flash();
           </span>
         </div>
       <?php endforeach; ?>
-      <p class="small-note">部員名簿アプリ（<?= kintone_h($rosterKey) ?>）は汎用の同期（push/pull）からは更新・取得できないようにしています。APIトークンはアプリ設定画面で登録してください（この画面には表示しません）。</p>
+      <p class="small-note">ID21 へ書き込むときは、ルックアップの参照先として ID7・ID22 のトークンも一緒に送ります（欠けるとルックアップを含む書込みが失敗します）。部員名簿・登録者・役員台帳のアプリ（<?= kintone_h($rosterKey) ?>・<?= kintone_h($peopleKey) ?>・<?= kintone_h($officerKey) ?>）は、汎用の同期（push/pull）からは更新・取得できないようにしています。APIトークンはアプリ設定画面で登録してください（この画面には表示しません）。</p>
     </div>
   </section>
 
