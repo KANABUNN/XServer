@@ -131,6 +131,8 @@ ok(str_contains($viewerDetail, '担当者のみ表示'), 'viewer の照合表で
 $settings = $operator->request('GET', '/kintone/roster_settings.php?check=1')['body'];
 ok(str_contains($settings, '第2段階：ID22 / ID21 のフィールド設定') && str_contains($settings, 'forms_current_group_key'), '接続確認に ID22 / ID21 の検査結果を表示');
 ok(str_contains($settings, '書込みを有効にする前に必要な設定') && str_contains($settings, 'general_affairs_1_stundet_id'), '総務1が必須の旧設定を書込みの前提として表示');
+ok(preg_match('/ID22 登録者.*?必要なトークン権限: 閲覧・追加</su', $settings) === 1
+    && preg_match('/ID21 役員台帳.*?必要なトークン権限: 閲覧・追加・編集</su', $settings) === 1, '接続カードに ID22・ID21 の書込みに必要なトークン権限を表示');
 
 $after = json_decode((string)file_get_contents($fakeState), true);
 ok($before['people'] === $after['people'] && $before['officerRecords'] === $after['officerRecords'], '提出・比較では ID21 / ID22 が変わらない');
