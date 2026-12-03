@@ -42,6 +42,72 @@
     sync();
   });
 
+  // 一覧の文字での絞り込み（行の data-filter-text に含まれるか）
+  document.querySelectorAll('input[data-table-filter]').forEach(function (input) {
+    var scope = input.closest('form') || document;
+    var apply = function () {
+      var q = input.value.trim().toLowerCase();
+      scope.querySelectorAll('tbody tr[data-filter-text]').forEach(function (tr) {
+        tr.hidden = q !== '' && tr.dataset.filterText.toLowerCase().indexOf(q) === -1;
+      });
+      scope.dispatchEvent(new CustomEvent('kt:filtered'));
+    };
+    input.addEventListener('input', apply);
+    // 絞り込み欄での Enter はフォームを送信しない
+    input.addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); });
+  });
+
+  // 役員の書込み対象のまとめて指定：フォーム・範囲・選択に合わせて件数を数え直し、確認ダイアログの文面にも入れる
+  document.querySelectorAll('form[data-bulk-target]').forEach(function (form) {
+    var select = form.querySelector('select[name="form_id"]');
+    var list = form.querySelector('[data-bulk-list]');
+    var submit = form.querySelector('[type="submit"]');
+    var selectedOut = form.querySelector('[data-bulk-selected]');
+    var rows = Array.prototype.slice.call(form.querySelectorAll('tbody tr[data-code]'));
+    var setCount = function (key, n) {
+      var el = form.querySelector('[data-bulk-count="' + key + '"]');
+      if (el) el.textContent = String(n);
+    };
+    var update = function () {
+      var checkedScope = form.querySelector('input[name="scope"]:checked');
+      var scope = checkedScope ? checkedScope.value : 'all';
+      var option = select.options[select.selectedIndex];
+      var formId = Number(select.value || 0);
+      var year = Number(option ? option.dataset.year : 0);
+      var counts = { 'new': 0, 'switch': 0, same: 0, pending: 0, total: 0 };
+      if (list) list.hidden = scope !== 'selected';
+      rows.forEach(function (tr) {
+        var box = tr.querySelector('input[type="checkbox"]');
+        if (scope !== 'all' && !(box && box.checked)) return;
+        var curForm = Number(tr.dataset.form || 0);
+        var curYear = Number(tr.dataset.year || 0);
+        var kind = curForm <= 0 ? 'new' : (curForm === formId && curYear === year ? 'same' : 'switch');
+        counts.total++;
+        counts[kind]++;
+        if (kind !== 'same' && tr.dataset.pending === '1') counts.pending++;
+      });
+      ['new', 'switch', 'same', 'pending'].forEach(function (key) { setCount(key, counts[key]); });
+      var changes = counts['new'] + counts['switch'];
+      if (submit) submit.disabled = changes === 0;
+      if (selectedOut) {
+        selectedOut.textContent = scope === 'selected'
+          ? (counts.total ? counts.total + '団体を選択中' : '団体を選んでください')
+          : (changes === 0 ? 'すべて指定済みです' : '');
+      }
+      var target = scope === 'all' ? '団体一覧の全団体（' + counts.total + '団体）' : '選んだ ' + counts.total + '団体';
+      var name = option ? (option.dataset.name || '') : '';
+      var message = '「' + name + '」（' + year + '年度）の役員の書込み対象に、' + target + 'を指定します。\n'
+        + '・新しく指定：' + counts['new'] + '団体\n'
+        + '・別のフォーム・年度から切り替え：' + counts['switch'] + '団体\n'
+        + '・変更なし（指定済み）：' + counts.same + '団体（何もしません）\n';
+      if (counts.pending > 0) message += '・処理待ちの役員の反映が止まる：' + counts.pending + '団体（accept し直しが必要）\n';
+      message += '指定した団体の accept で、ID22（登録者）と ID21（役員台帳）へ書き込むようになります。';
+      form.setAttribute('data-confirm', message);
+    };
+    form.addEventListener('change', update);
+    update();
+  });
+
   // 差分のリスク絞り込み
   document.querySelectorAll('[data-risk-filter]').forEach(function (group) {
     var form = group.closest('form') || document;

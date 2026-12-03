@@ -60,17 +60,42 @@ $projectRoot = dirname(__DIR__, 2);
 // 第2段階: 役員の書込み対象（admin が団体・フォーム・年度を指定する）
 $officerTargets = [];
 $officerForms = [];
+$formNames = [];
+$bulkCandidates = [];
 if ($dbError === '') {
     try {
         $officerTargets = roster_officer_targets($pdo);
         foreach ($pdo->query('SELECT id, name, settings_json FROM managed_forms ORDER BY id DESC')->fetchAll() ?: [] as $f) {
+            $formNames[(int)$f['id']] = (string)$f['name'];
             $rs = roster_form_settings((array)(json_decode((string)$f['settings_json'], true) ?: []));
             if ($rs['is_roster'] && $rs['officer_sync'] && $rs['fiscal_year'] > 0) {
                 $officerForms[] = ['id' => (int)$f['id'], 'name' => (string)$f['name'], 'fiscal_year' => $rs['fiscal_year']];
             }
         }
+        if ($isAdmin && $officerForms !== []) {
+            $bulkCandidates = roster_officer_target_candidates($pdo);
+        }
     } catch (Throwable $e) {
         error_log('[kintone roster settings officer targets] ' . $e->getMessage());
+    }
+}
+// 指定済みの団体をフォーム・年度ごとに数える（一覧は折りたたんで表示する）
+$targetSummary = [];
+foreach ($officerTargets as $t) {
+    $key = (int)$t['officer_form_id'] . ':' . (int)$t['officer_fiscal_year'];
+    $targetSummary[$key] ??= ['form_id' => (int)$t['officer_form_id'], 'fiscal_year' => (int)$t['officer_fiscal_year'], 'name' => (string)($t['form_name'] ?? ''), 'groups' => 0, 'active' => 0];
+    $targetSummary[$key]['groups']++;
+    $targetSummary[$key]['active'] += $t['active_job_id'] ? 1 : 0;
+}
+uasort($targetSummary, static fn(array $a, array $b): int => [$b['fiscal_year'], $b['form_id']] <=> [$a['fiscal_year'], $a['form_id']]);
+$formLabel = static fn(int $formId, string $name = ''): string => ($name !== '' ? $name : ($formNames[$formId] ?? ('フォーム #' . $formId)));
+// まとめて指定の初期表示（最初のフォーム・全団体）。画面上の件数は app.js が選択に合わせて数え直す。
+$bulkInitial = ['new' => 0, 'switch' => 0, 'same' => 0, 'pending' => 0];
+if ($officerForms !== []) {
+    foreach ($bulkCandidates as $c) {
+        $kind = roster_officer_target_kind($c['form_id'], $c['fiscal_year'], $officerForms[0]['id'], $officerForms[0]['fiscal_year']);
+        $bulkInitial[$kind]++;
+        $bulkInitial['pending'] += $kind !== 'same' && $c['officer_pending'] ? 1 : 0;
     }
 }
 
@@ -234,6 +259,20 @@ kintone_render_flash();
     <?php if ($officerTargets === []): ?>
       <p class="text-subtle">書込み対象の団体はありません（すべての団体で比較のみ）。</p>
     <?php else: ?>
+      <div class="stack kt-target-summary">
+        <?php foreach ($targetSummary as $s): ?>
+          <div class="list-item">
+            <span class="list-item__icon"><?= fitsc_icon('key', 'ico--sm') ?></span>
+            <span class="list-item__main">
+              <span class="list-item__title"><?= kintone_h($formLabel($s['form_id'], $s['name'])) ?>（<?= (int)$s['fiscal_year'] ?>年度）</span>
+              <span class="list-item__meta">フォーム #<?= (int)$s['form_id'] ?><?= $s['active'] > 0 ? ' ・ 処理中のジョブがある団体 ' . (int)$s['active'] : '' ?></span>
+            </span>
+            <span class="list-item__side"><?= kt_roster_badge((int)$s['groups'] . '団体', 'info') ?></span>
+          </div>
+        <?php endforeach; ?>
+      </div>
+      <details class="disclosure kt-disclosure">
+        <summary><?= fitsc_icon('list') ?><span>指定済みの団体（<?= count($officerTargets) ?>団体）</span><small class="text-subtle">設定の世代・処理中のジョブ<?= $isAdmin ? '・1団体ずつ外す' : '' ?></small></summary>
       <div class="table-wrap is-stacked kt-table-flat">
         <table class="table table--compact">
           <thead><tr><th>団体</th><th>フォーム・年度</th><th>設定の世代</th><th>処理中のジョブ</th><th>更新</th><?php if ($isAdmin): ?><th><span class="sr-only">操作</span></th><?php endif; ?></tr></thead>
@@ -255,17 +294,68 @@ kintone_render_flash();
           </tbody>
         </table>
       </div>
+      </details>
     <?php endif; ?>
     <?php if ($isAdmin): ?>
       <?php if ($officerForms === []): ?>
         <p class="small-note">役員情報を受け付ける名簿フォーム（対象年度あり）がないため、書込み対象を指定できません。</p>
       <?php else: ?>
-        <form method="post" action="api/roster_action.php" class="cluster" data-confirm="指定した団体の accept で、ID22（登録者）と ID21（役員台帳）へ書き込むようになります。試作アプリでの確認と ID21 の移行が済んでいることを確認してください。" data-confirm-title="役員の書込み対象に指定しますか？" data-confirm-ok="指定する" data-confirm-tone="warning"><?= kintone_auth_csrf_field() ?>
-          <input type="hidden" name="action" value="officer_target_set">
-          <label class="field"><span class="field__label">団体識別記号</span><input type="text" name="group_code" required maxlength="32" placeholder="例：CA056" spellcheck="false" autocapitalize="characters"></label>
-          <label class="field"><span class="field__label">フォーム（年度）</span><select name="form_id" required><?php foreach ($officerForms as $f): ?><option value="<?= (int)$f['id'] ?>"><?= kintone_h($f['name']) ?>（<?= (int)$f['fiscal_year'] ?>年度）</option><?php endforeach; ?></select></label>
-          <div><button type="submit" class="btn"><?= fitsc_icon('plus') ?>書込み対象に指定</button></div>
-        </form>
+        <?php $formOptions = static function () use ($officerForms): void { foreach ($officerForms as $f): ?><option value="<?= (int)$f['id'] ?>" data-year="<?= (int)$f['fiscal_year'] ?>" data-name="<?= kintone_h($f['name']) ?>"><?= kintone_h($f['name']) ?>（<?= (int)$f['fiscal_year'] ?>年度）</option><?php endforeach; }; ?>
+        <details class="disclosure kt-disclosure"<?= $officerTargets === [] ? ' open' : '' ?>>
+          <summary><?= fitsc_icon('list-checks') ?><span>まとめて指定</span><small class="text-subtle">団体一覧の全団体、または選んだ団体を一度に指定</small></summary>
+          <form method="post" action="api/roster_action.php" data-busy data-bulk-target data-total="<?= count($bulkCandidates) ?>" data-confirm="選んだ団体の accept で、ID22（登録者）と ID21（役員台帳）へ書き込むようになります。" data-confirm-title="役員の書込み対象をまとめて指定しますか？" data-confirm-ok="まとめて指定する" data-confirm-tone="warning"><?= kintone_auth_csrf_field() ?>
+            <input type="hidden" name="action" value="officer_target_bulk">
+            <div class="kt-disclosure__body stack">
+              <label class="field"><span class="field__label">フォーム（年度）</span><select name="form_id" required><?php $formOptions(); ?></select></label>
+              <fieldset class="stack">
+                <legend class="field__label">指定する団体</legend>
+                <div class="kt-bulk-scope">
+                  <label class="check-card"><input type="radio" name="scope" value="<?= ROSTER_BULK_SCOPE_ALL ?>" checked><span><strong>団体一覧の全団体（<?= count($bulkCandidates) ?>団体）</strong><small>実行した時点の団体一覧で、名簿の提出対象になっている団体すべて</small></span></label>
+                  <label class="check-card"><input type="radio" name="scope" value="<?= ROSTER_BULK_SCOPE_SELECTED ?>"><span><strong>選んだ団体だけ</strong><small>下の一覧で選んだ団体</small></span></label>
+                </div>
+              </fieldset>
+              <dl class="dl dl--grid kt-bulk-counts" aria-live="polite">
+                <div><dt>新しく指定</dt><dd class="num" data-bulk-count="new"><?= (int)$bulkInitial['new'] ?></dd></div>
+                <div><dt>切り替え</dt><dd class="num" data-bulk-count="switch"><?= (int)$bulkInitial['switch'] ?></dd></div>
+                <div><dt>変更なし</dt><dd class="num" data-bulk-count="same"><?= (int)$bulkInitial['same'] ?></dd></div>
+                <div><dt>処理待ちが止まる</dt><dd class="num" data-bulk-count="pending"><?= (int)$bulkInitial['pending'] ?></dd></div>
+              </dl>
+              <p class="small-note">「切り替え」は別のフォーム・年度を指定済みの団体です。「変更なし」の団体は何もしない（設定の世代を進めない）ので、処理待ちの accept は止まりません。「処理待ちが止まる」は、指定が変わる団体のうち役員を含む反映が処理待ちの団体で、その反映は実行時に止まります（accept し直しが必要）。</p>
+            </div>
+            <div data-bulk-list hidden>
+              <div class="kt-disclosure__body">
+                <label class="field"><span class="field__label">団体を絞り込む</span><input type="search" data-table-filter placeholder="団体名・識別記号" autocomplete="off" spellcheck="false"></label>
+              </div>
+              <div class="table-wrap kt-table-flat kt-scroll-table">
+                <table class="table table--compact">
+                  <thead><tr><th class="kt-col-check"><label class="kt-check-all" aria-label="表示中をすべて選択"><input type="checkbox" data-check-all="group_codes[]"></label></th><th>団体</th><th>今の指定</th></tr></thead>
+                  <tbody>
+                  <?php foreach ($bulkCandidates as $c): ?>
+                    <tr data-code="<?= kintone_h($c['code']) ?>" data-form="<?= (int)$c['form_id'] ?>" data-year="<?= (int)$c['fiscal_year'] ?>" data-pending="<?= $c['officer_pending'] ? '1' : '0' ?>" data-filter-text="<?= kintone_h($c['code'] . ' ' . $c['name'] . ' ' . $c['rank']) ?>">
+                      <td class="kt-col-check"><input type="checkbox" name="group_codes[]" value="<?= kintone_h($c['code']) ?>" aria-label="<?= kintone_h($c['name']) ?> を選択"></td>
+                      <td><span class="cell-main"><?= kintone_h($c['name']) ?></span><span class="cell-sub"><span class="mono"><?= kintone_h($c['code']) ?></span> ・ <?= kintone_h($c['rank']) ?></span></td>
+                      <td class="text-sm"><?php if ($c['form_id'] > 0): ?><?= kintone_h($formLabel($c['form_id'])) ?><span class="cell-sub"><?= (int)$c['fiscal_year'] ?>年度</span><?php else: ?><span class="text-subtle">—</span><?php endif; ?><?php if ($c['officer_pending']): ?> <?= kt_roster_badge('処理待ちあり', 'warning') ?><?php endif; ?></td>
+                    </tr>
+                  <?php endforeach; ?>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="form-actions form-actions--end kt-disclosure__foot">
+              <span class="text-sm text-muted" data-bulk-selected></span>
+              <button type="submit" class="btn btn--primary"><?= fitsc_icon('check') ?>まとめて指定する</button>
+            </div>
+          </form>
+        </details>
+        <details class="disclosure kt-disclosure">
+          <summary><?= fitsc_icon('plus') ?><span>1団体ずつ指定</span><small class="text-subtle">団体識別記号を入力して指定</small></summary>
+          <form method="post" action="api/roster_action.php" class="cluster kt-disclosure__body" data-confirm="指定した団体の accept で、ID22（登録者）と ID21（役員台帳）へ書き込むようになります。試作アプリでの確認と ID21 の移行が済んでいることを確認してください。" data-confirm-title="役員の書込み対象に指定しますか？" data-confirm-ok="指定する" data-confirm-tone="warning"><?= kintone_auth_csrf_field() ?>
+            <input type="hidden" name="action" value="officer_target_set">
+            <label class="field"><span class="field__label">団体識別記号</span><input type="text" name="group_code" required maxlength="32" placeholder="例：CA056" spellcheck="false" autocapitalize="characters"></label>
+            <label class="field"><span class="field__label">フォーム（年度）</span><select name="form_id" required><?php $formOptions(); ?></select></label>
+            <div><button type="submit" class="btn"><?= fitsc_icon('plus') ?>書込み対象に指定</button></div>
+          </form>
+        </details>
       <?php endif; ?>
     <?php else: ?>
       <p class="small-note">書込み対象の変更は admin が行います。</p>

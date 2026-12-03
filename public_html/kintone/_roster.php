@@ -283,6 +283,36 @@ function kt_roster_steps_html(array $steps): string
     return $html . '</tbody></table></div>';
 }
 
+/** 反映ジョブの書込みの種類。kintone と一致していて送らなかった場合（前後のリビジョンが同じ）は「書込みなし」と表示する。 */
+function kt_roster_job_write_label(array $job): string
+{
+    $kind = (string)($job['write_kind'] ?? '');
+    if ($kind === 'update' && $job['before_revision'] !== null && $job['after_revision'] !== null && (int)$job['before_revision'] === (int)$job['after_revision']) {
+        return '書込みなし（照合のみ）';
+    }
+    return match ($kind) { 'add' => '新規作成', 'update' => '更新', default => '—' };
+}
+
+/** まとめて指定の結果を、件数と（少数のときは）団体識別記号で伝える */
+function kt_roster_bulk_target_message(array $result): string
+{
+    $codes = static function (array $list): string {
+        return count($list) <= 10 ? '（' . implode('・', $list) . '）' : '（' . implode('・', array_slice($list, 0, 10)) . ' ほか' . (count($list) - 10) . '団体）';
+    };
+    $parts = ['新しく指定 ' . count($result['set']) . '団体', '切り替え ' . count($result['switched']) . '団体', '変更なし ' . count($result['unchanged']) . '団体'];
+    if ($result['skipped'] !== []) {
+        $parts[] = '団体一覧の対象外で飛ばした ' . count($result['skipped']) . '団体' . $codes($result['skipped']);
+    }
+    $message = (int)$result['fiscal_year'] . '年度の書込み対象をまとめて指定しました：' . implode('・', $parts) . '。';
+    if ($result['switched'] !== []) {
+        $message .= '切り替えた団体の、切替前の accept は実行時に止まります。';
+    }
+    if ($result['failed'] !== []) {
+        $message .= '指定できなかった団体が ' . count($result['failed']) . '団体あります' . $codes($result['failed']) . '。もう一度実行すると、指定済みの団体は変更なしとして飛ばし、残りだけを指定します。';
+    }
+    return $message;
+}
+
 function kt_roster_flash_redirect(string $location, string $type, string $message): never
 {
     kintone_set_flash($type, $message);

@@ -178,5 +178,52 @@ ok(count($final['people']) === count($before['people']) + 2 && $ledger['slots'][
 $viewerDetail = $viewer->request('GET', '/kintone/roster_detail.php?case_id=' . $caseId)['body'];
 ok(str_contains($viewerDetail, '登録者（ID22）person_') && !str_contains($viewerDetail, 'bm26001@bene.fit.ac.jp'), 'viewer にもステップ別の結果を表示し、人物の属性は出さない');
 
+echo "\n# 変更のない版の反映（ジョブの書込み表示）\n";
+$formsDb = static fn(): PDO => new PDO('mysql:host=127.0.0.1;port=33306;dbname=fitsc_forms;charset=utf8mb4', 'root', 'roster-test-root');
+$orgDb = new PDO('mysql:host=127.0.0.1;port=33306;dbname=fitsc_org;charset=utf8mb4', 'root', 'roster-test-root');
+$auditCount = static fn(): int => (int)$orgDb->query("SELECT COUNT(*) FROM kintone_audit_logs WHERE action = 'kintone.roster.officer_target_bulk'")->fetchColumn();
+$auditBefore = $auditCount();
+$state = $group->request('GET', '/forms/api/roster.php?action=state&form_id=' . $formId)['json'];
+$r = $group->json('/forms/api/roster.php', ['action' => 'submit', 'form_id' => $formId, 'rows' => $rows, 'officers' => $officers, 'draft_version' => (int)($state['draft']['draft_version'] ?? 0), 'submitter_name' => '福岡 太郎', 'csrf_token' => $csrf]);
+ok(($r['json']['ok'] ?? false) === true, '同じ内容の第2版を提出できる', $r['json']);
+$detail = $operator->request('GET', '/kintone/roster_detail.php?case_id=' . $caseId)['body'];
+preg_match('/name="officer_fingerprint" value="([0-9a-f]*)"/', $detail, $fp);
+preg_match('/name="compare_token" value="([^"]*)"/', $detail, $ct);
+preg_match('/name="action" value="accept"><input type="hidden" name="case_id" value="\d+"><input type="hidden" name="revision_id" value="(\d+)"/', $detail, $rv);
+$operator->request('POST', '/kintone/api/roster_action.php', ['_csrf' => $csrfOf($detail), 'action' => 'accept', 'case_id' => $caseId, 'revision_id' => $rv[1] ?? 0, 'compare_token' => html_entity_decode($ct[1] ?? ''), 'officer_fingerprint' => $fp[1] ?? '']);
+$jobId2 = (int)$formsDb()->query('SELECT current_job_id FROM roster_cases WHERE id = ' . $caseId)->fetchColumn();
+$detail = $operator->request('GET', '/kintone/roster_detail.php?case_id=' . $caseId)['body'];
+$operator->request('POST', '/kintone/api/roster_action.php', ['_csrf' => $csrfOf($detail), 'action' => 'run_now', 'case_id' => $caseId, 'job_id' => $jobId2]);
+$detail = $operator->request('GET', '/kintone/roster_detail.php?case_id=' . $caseId)['body'];
+ok($jobId2 > $jobId && str_contains($detail, '処理しました：反映済み') && str_contains($detail, '<dt>書込み</dt><dd>書込みなし（照合のみ）</dd>'), 'kintone と同じ内容のジョブは「書込みなし（照合のみ）」と表示（「更新」としない）', $jobId2);
+
+echo "\n# まとめて指定（admin のみ）\n";
+$guards = static fn(): array => $formsDb()->query('SELECT group_code, officer_form_id, officer_fiscal_year, generation FROM roster_group_apply_guards ORDER BY group_code')->fetchAll(PDO::FETCH_ASSOC);
+$opSettings = $operator->request('GET', '/kintone/roster_settings.php')['body'];
+ok(!str_contains($opSettings, 'data-bulk-target') && str_contains($opSettings, '書込み対象の変更は admin が行います'), 'operator にはまとめて指定の画面を出さない');
+$guardsBefore = $guards();
+$operator->request('POST', '/kintone/api/roster_action.php', ['_csrf' => $csrfOf($opSettings), 'action' => 'officer_target_bulk', 'scope' => 'all', 'form_id' => $formId]);
+ok(str_contains($operator->request('GET', '/kintone/roster_settings.php')['body'], 'admin 権限が必要') && $guards() === $guardsBefore, 'operator はまとめて指定できない（予約行は変わらない）');
+$adminSettings = $admin->request('GET', '/kintone/roster_settings.php')['body'];
+$directoryCount = (int)$formsDb()->query("SELECT COUNT(*) FROM roster_group_directory WHERE is_present = 1 AND group_rank IN ('部', '同好会', '愛好会', '組織') AND activity_status IN ('活動中', '結成登録中')")->fetchColumn();
+ok(str_contains($adminSettings, 'data-bulk-target') && str_contains($adminSettings, '団体一覧の全団体（' . $directoryCount . '団体）')
+    && preg_match('/<tr data-code="CA056" data-form="' . $formId . '" data-year="2026" data-pending="0"/', $adminSettings) === 1,
+    'admin にはまとめて指定の画面を表示し、団体ごとに今の指定を渡す（件数は選んだフォームで数え直す）', $directoryCount);
+$admin->request('POST', '/kintone/api/roster_action.php', ['_csrf' => $csrfOf($adminSettings), 'action' => 'officer_target_bulk', 'scope' => 'bogus', 'form_id' => $formId]);
+ok(str_contains($admin->request('GET', '/kintone/roster_settings.php')['body'], '範囲を選んでください') && $guards() === $guardsBefore, '範囲が不正なら何もしない');
+$admin->request('POST', '/kintone/api/roster_action.php', ['_csrf' => $csrfOf($adminSettings), 'action' => 'officer_target_bulk', 'scope' => 'selected', 'group_codes' => ['CA056', 'CA001', 'ZZ999'], 'form_id' => $formId]);
+$after = array_column($guards(), null, 'group_code');
+$before56 = array_column($guardsBefore, null, 'group_code')['CA056'];
+$flash = $admin->request('GET', '/kintone/roster_settings.php')['body'];
+ok(str_contains($flash, '新しく指定 1団体') && str_contains($flash, '変更なし 1団体') && str_contains($flash, 'ZZ999')
+    && (int)$after['CA001']['officer_form_id'] === $formId && (int)$after['CA056']['generation'] === (int)$before56['generation'],
+    '選んだ団体だけ指定し、指定済みの団体は世代を進めず、団体一覧にない団体は飛ばしたと伝える', $after);
+$admin->request('POST', '/kintone/api/roster_action.php', ['_csrf' => $csrfOf($flash), 'action' => 'officer_target_bulk', 'scope' => 'all', 'form_id' => $formId, 'group_codes' => ['CA056']]);
+$flash = $admin->request('GET', '/kintone/roster_settings.php')['body'];
+ok(count($guards()) === $directoryCount && str_contains($flash, '変更なし 2団体') && str_contains($flash, '新しく指定 ' . ($directoryCount - 2) . '団体'),
+    '全団体の指定では選択を無視して団体一覧の全対象団体を指定し、指定済みの団体は変更なしに数える', ['guards' => count($guards()), 'dir' => $directoryCount]);
+ok(str_contains($flash, '指定済みの団体（' . $directoryCount . '団体）') && preg_match('/' . preg_quote($form['name'], '/') . '（2026年度）/u', $flash) === 1, '指定済みの団体をフォーム・年度ごとに数えて表示');
+ok($auditCount() - $auditBefore === 2, 'まとめて指定を監査ログに残す（実行した2回）', $auditCount() - $auditBefore);
+
 echo "\n{$passes} passed, {$fails} failed\n";
 exit($fails > 0 ? 1 : 0);
