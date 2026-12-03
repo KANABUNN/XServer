@@ -88,6 +88,24 @@ $copyStandard = forms_duplicate_form((int)$standard['id'], ['name' => '種類テ
 $created[] = (int)$copyStandard['id'];
 check(($copyStandard['settings']['form_type'] ?? '') === 'standard', '通常のフォームを複製すると通常のフォーム');
 
+section('差し戻し・承認を団体メールで知らせる');
+check(($roster['settings']['roster_review_notify'] ?? null) === true, '部員名簿を作ると「団体メールで知らせる」はオン');
+$off = forms_save_form(['id' => $roster['id'], 'name' => '種類テスト 名簿（改）', 'slug' => $roster['slug'], 'roster_fiscal_year' => 2028, 'roster_review_notify' => false], []);
+check(($off['settings']['roster_review_notify'] ?? null) === false, 'オフにして保存できる');
+$keptOff = forms_save_form(['id' => $roster['id'], 'name' => '種類テスト 名簿（改）', 'slug' => $roster['slug'], 'roster_fiscal_year' => 2028], []);
+check(($keptOff['settings']['roster_review_notify'] ?? null) === false, '項目を送らない保存ではオフのまま');
+$copyOff = forms_duplicate_form((int)$roster['id'], ['name' => '種類テスト 名簿のコピー（通知オフ）']);
+$created[] = (int)$copyOff['id'];
+check(($copyOff['settings']['roster_review_notify'] ?? null) === false, '複製はコピー元の設定を引き継ぐ');
+forms_save_form(['id' => $roster['id'], 'name' => '種類テスト 名簿（改）', 'slug' => $roster['slug'], 'roster_fiscal_year' => 2028, 'roster_review_notify' => true], []);
+$legacy = forms_db()->prepare('SELECT settings_json FROM managed_forms WHERE id = :id');
+$legacy->execute([':id' => $roster['id']]);
+$legacySettings = json_decode((string)$legacy->fetchColumn(), true);
+unset($legacySettings['roster_review_notify']);
+forms_db()->prepare('UPDATE managed_forms SET settings_json = :s WHERE id = :id')->execute([':s' => json_encode($legacySettings, JSON_UNESCAPED_UNICODE), ':id' => $roster['id']]);
+$legacySaved = forms_save_form(['id' => $roster['id'], 'name' => '種類テスト 名簿（改）', 'slug' => $roster['slug'], 'roster_fiscal_year' => 2028], []);
+check(($legacySaved['settings']['roster_review_notify'] ?? null) === true, '設定を持たない（④より前の）名簿フォームは保存し直してもオン');
+
 section('追加項目の管理用の名前');
 $fields = [
     ['field_label' => '利用目的', 'field_key' => '', 'field_type' => 'text'],

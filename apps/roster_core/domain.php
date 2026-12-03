@@ -235,6 +235,8 @@ function roster_form_settings(array $settings): array
         'phone_required_scope' => $scope,
         'phone_required_manager' => !empty($settings['roster_phone_required_manager']),
         'officer_sync' => !empty($settings['roster_officer_sync']),
+        // 設定がない（④より前に作った）フォームも通知する
+        'review_notify' => !array_key_exists('roster_review_notify', $settings) || !empty($settings['roster_review_notify']),
     ];
 }
 

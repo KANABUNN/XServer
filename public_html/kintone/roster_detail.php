@@ -96,6 +96,8 @@ foreach ($detail['attempts'] as $attempt) {
 }
 $csrf = kintone_auth_csrf_field();
 $actionUrl = 'api/roster_action.php';
+// フォームの設定「差し戻し・承認を団体メールで知らせる」
+$notifyOn = is_array($detail['form']) && $detail['form']['roster']['review_notify'];
 $actionLabel = static fn(string $action): string => match ($action) {
     'submit' => '提出',
     'return' => '差し戻し',
@@ -104,6 +106,8 @@ $actionLabel = static fn(string $action): string => match ($action) {
     'retry' => '反映の再試行',
     'reconcile' => '結果の照合を依頼',
     'run_now' => '反映を今すぐ実行',
+    'notify' => '団体メールへ通知',
+    'notify_failed' => '団体メールへの通知に失敗',
     default => $action,
 };
 
@@ -118,7 +122,7 @@ kintone_render_flash();
   <?php if ((string)$case['apply_state'] !== ROSTER_APPLY_NONE || (string)$case['review_state'] === ROSTER_REVIEW_ACCEPTED): ?><?= kt_roster_apply_badge((string)$case['apply_state']) ?><?php endif; ?>
   <?php if ($case['last_applied_at']): ?><span class="chip"><?= fitsc_icon('check-circle') ?>第<?= (int)$case['last_applied_revision_number'] ?>版を反映済み（<?= kintone_h((string)$case['last_applied_at']) ?>）</span><?php endif; ?>
   <?php if ($isPastYear): ?><span class="chip text-warning"><?= fitsc_icon('alert-triangle') ?>過年度の提出（現在の対象年度: <?= $formFiscalYear ?: '未設定' ?>）。現行名簿へは反映できません</span><?php endif; ?>
-  <?php if (is_array($detail['directory'])): ?><span class="chip"><?= fitsc_icon('mail') ?>団体メール <?= kintone_h(roster_mask_email((string)$detail['directory']['group_email'])) ?></span><?php endif; ?>
+  <?php if (is_array($detail['directory'])): ?><span class="chip"><?= fitsc_icon('mail') ?>団体メール <?= kintone_h(roster_mask_email((string)$detail['directory']['group_email'])) ?><?= !$notifyOn ? '（差し戻し・承認は知らせない設定）' : '' ?></span><?php endif; ?>
 </div>
 
 <?php if ($revisions === []): ?>
@@ -282,18 +286,18 @@ kintone_render_flash();
   <div class="card__header"><div class="card__title"><?= fitsc_icon('check-circle') ?>審査</div></div>
   <div class="card__body">
     <div class="split">
-      <form method="post" action="<?= $actionUrl ?>" class="stack" data-confirm="差し戻すと団体に理由が表示され、修正・再提出を待つ状態になります。kintone は更新されません。" data-confirm-title="差し戻しますか？" data-confirm-ok="差し戻す" data-confirm-tone="warning">
+      <form method="post" action="<?= $actionUrl ?>" class="stack" data-confirm="差し戻すと団体に理由が表示され<?= $notifyOn ? '（団体メールにも送ります）' : '' ?>、修正・再提出を待つ状態になります。kintone は更新されません。" data-confirm-title="差し戻しますか？" data-confirm-ok="差し戻す" data-confirm-tone="warning">
         <?= $csrf ?><input type="hidden" name="action" value="return"><input type="hidden" name="case_id" value="<?= (int)$case['id'] ?>"><input type="hidden" name="revision_id" value="<?= (int)$selected['id'] ?>">
         <label class="field"><span class="field__label">差し戻し理由 <span class="req">必須</span></span>
           <textarea name="reason" rows="4" required maxlength="2000" placeholder="例：3行目の学籍番号が誤っています。在籍者の電話番号（部長）が未入力です。"><?= kintone_h($returnSuggestion) ?></textarea>
-          <span class="field__hint">団体の提出画面に、第<?= (int)$selected['revision_number'] ?>版への差し戻し理由として表示されます。</span></label>
+          <span class="field__hint">団体の提出画面に、第<?= (int)$selected['revision_number'] ?>版への差し戻し理由として表示されます。<?= $notifyOn ? '同じ文面を団体メールにも送ります。' : '' ?></span></label>
         <div><button type="submit" class="btn"><?= fitsc_icon('return') ?>差し戻す</button></div>
       </form>
       <form method="post" action="<?= $actionUrl ?>" class="stack" data-confirm="第<?= (int)$selected['revision_number'] ?>版の内容を承認し、kintone の部員名簿への自動反映を予約します。" data-confirm-title="accept しますか？" data-confirm-ok="accept する" data-confirm-tone="primary">
         <?= $csrf ?><input type="hidden" name="action" value="accept"><input type="hidden" name="case_id" value="<?= (int)$case['id'] ?>"><input type="hidden" name="revision_id" value="<?= (int)$selected['id'] ?>">
         <input type="hidden" name="compare_token" value="<?= kintone_h((string)($live['compare_token'] ?? '')) ?>">
         <input type="hidden" name="officer_fingerprint" value="<?= kintone_h($officerGateOn ? (string)($officerPlan['fingerprint'] ?? '') : '') ?>">
-        <p>accept すると、<strong>この第<?= (int)$selected['revision_number'] ?>版の内容だけ</strong>が固定され、定期実行で kintone の部員名簿へ自動反映されます。kintone の名簿が上の比較の後に変更されていた場合は、上書きせずに「競合」で止まります。</p>
+        <p>accept すると、<strong>この第<?= (int)$selected['revision_number'] ?>版の内容だけ</strong>が固定され、定期実行で kintone の部員名簿へ自動反映されます。kintone の名簿が上の比較の後に変更されていた場合は、上書きせずに「競合」で止まります。<?= $notifyOn ? '団体メールにも承認したことを知らせます（kintone への反映の状況は知らせません）。' : '' ?></p>
         <?php if ($officerGateOn): ?><p>役員は、上の「登録者・役員台帳との比較」の計画どおりに、登録者（ID22）→ 役員台帳（ID21）の順で反映します。登録日は<?= ($officerPlan['ledger']['register_date_mode'] ?? '') === 'keep' ? '既存の日付を維持します' : 'accept した日（日本時間）になります' ?>。</p><?php endif; ?>
         <?php if ($acceptBlockers !== []): ?>
           <div class="alert alert--danger"><?= fitsc_icon('lock') ?><div class="alert__body"><ul class="kt-plain-list"><?php foreach ($acceptBlockers as $b): ?><li><?= kintone_h($b) ?></li><?php endforeach; ?></ul></div></div>

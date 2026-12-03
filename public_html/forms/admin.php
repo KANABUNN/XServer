@@ -154,7 +154,7 @@ page_header('フォーム管理', 'forms-admin-page', ['app_name' => 'フォー�
                                     <span class="field__hint">種類はフォームを作るときに決め、あとから変えられません。</span>
                                 </div>
                                 <label class="field"><span>URL用の名前（半角英数字）</span><input type="text" name="slug" placeholder="例：katsudo-2026" spellcheck="false" aria-describedby="slug-hint">
-                                    <span class="field__hint" id="slug-hint">利用者画面のアドレスの末尾（…/forms/#この名前）になります。空欄なら自動で付けます。</span></label>
+                                    <span class="field__hint" id="slug-hint">利用者画面のアドレスの末尾（…#この名前）になります。空欄なら自動で付けます。</span></label>
                                 <label class="field span-full"><span>説明</span><textarea name="description" rows="3" placeholder="利用者画面に表示される説明文"></textarea></label>
                                 <label class="field"><span>保存先フォルダー</span><select name="folder_id" id="form-folder-select"><option value="">未分類</option></select></label>
                                 <label class="field"><span>一覧での並び順</span><input type="number" name="sort_order" value="0">
@@ -179,6 +179,10 @@ page_header('フォーム管理', 'forms-admin-page', ['app_name' => 'フォー�
                                 <div class="field span-full">
                                     <label class="switch"><input type="checkbox" name="roster_officer_sync">役員の登録も受け付ける</label>
                                     <span class="field__hint">名簿で役職にチェックを入れた部員を、承認後に登録者・役員台帳へ登録します。担当者は承認の前に、登録者・役員台帳との違いを確認できます。フォームを複製した場合は、この設定はオフになります。</span>
+                                </div>
+                                <div class="field span-full">
+                                    <label class="switch"><input type="checkbox" name="roster_review_notify">差し戻し・承認を団体メールで知らせる</label>
+                                    <span class="field__hint">kintone管理サイトで差し戻し・承認したときに、団体メール（確認コードの送り先）へメールを送ります。差し戻しのメールには理由を載せます。</span>
                                 </div>
                                 <p class="field__hint span-full">対象年度は日付から自動では変わりません。新年度の受付を始めるときに変更してください（変更すると、前年度の提出でまだ反映していないものは反映されなくなります）。</p>
                             </div>

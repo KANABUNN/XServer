@@ -43,6 +43,8 @@
 
 省略した項目は `apps/roster_core/bootstrap.php` の `roster_default_config()` の値になる（フィールドコード、確認コードの有効期限15分・入力5回まで、団体確認の有効時間4時間、再試行の間隔など）。
 
+差し戻し・承認の団体メールへの通知は、フォームごとの設定「差し戻し・承認を団体メールで知らせる」（Forms 管理の基本設定「部員名簿」、既定はオン）で切り替える。送信方法は確認コードと同じ（`verification.mail_transport`）。メールに入れる提出フォームのリンクの元は `notify.form_base_url`（既定 `https://forms.fit-sc.jp/`。リンクは「このURL + #URL用の名前」。空にするとリンクを入れない）。件名は `notify.return_subject`・`notify.accept_subject` で変えられる。
+
 役員台帳（ID21）の団体情報（団体名・組織・活動状況のコピー）を ID7 から定期的に取り直すときは、`officers` に次を追記する（既定は無効。仕組みは [phase2.md](phase2.md) の「団体情報の取り直し」）。
 
 ```php

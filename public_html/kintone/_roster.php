@@ -327,6 +327,22 @@ function kt_roster_bulk_target_message(array $result): string
     return $message;
 }
 
+/** 差し戻し・承認の団体メールへの通知の結果（操作の完了メッセージに続ける文） */
+function kt_roster_notify_message(?array $notice): string
+{
+    return match ($notice['status'] ?? null) {
+        ROSTER_NOTIFY_SENT => '団体メール（' . (string)$notice['email_masked'] . '）にもメールで知らせました。',
+        ROSTER_NOTIFY_NO_EMAIL => 'ただし団体メールが登録されていないため、メールでは知らせていません。必要なら団体へ別途ご連絡ください。',
+        ROSTER_NOTIFY_FAILED => 'ただし団体メールへの通知を送れませんでした。必要なら団体へ別途ご連絡ください。',
+        default => '',
+    };
+}
+
+function kt_roster_notify_flash_type(array $notice): string
+{
+    return in_array($notice['status'] ?? '', [ROSTER_NOTIFY_NO_EMAIL, ROSTER_NOTIFY_FAILED], true) ? 'warn' : 'success';
+}
+
 function kt_roster_flash_redirect(string $location, string $type, string $message): never
 {
     kintone_set_flash($type, $message);

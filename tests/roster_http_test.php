@@ -161,6 +161,9 @@ ok(str_contains($after, '差分を表示した後に kintone の名簿が更新�
 $r = $operator->request('POST', '/kintone/api/roster_action.php', ['_csrf' => $cm[1] ?? '', 'action' => 'accept', 'case_id' => $caseId, 'revision_id' => $rm[1] ?? 0, 'compare_token' => $tm[1] ?? '', 'confirm_overwrite' => 1]);
 $after = $operator->request('GET', '/kintone/roster_detail.php?case_id=' . $caseId)['body'];
 ok(str_contains($after, 'accept しました') && str_contains($after, '反映待ち'), 'operator の accept で反映待ちになる');
+ok(str_contains($after, 'にもメールで知らせました') && str_contains($after, '団体メールへ通知'), 'accept すると団体メールへ承認を知らせ、操作後のメッセージと履歴に出る');
+$mailLog = (string)@file_get_contents($storageDir . '/roster_dev_mail.log');
+ok(str_contains($mailLog, 'Subject: 【部員名簿】承認のお知らせ') && str_contains($mailLog, 'https://forms.fit-sc.jp/#roster-2026'), '承認のメールに提出フォームへのリンクを載せる');
 preg_match('/name="action" value="run_now"><input type="hidden" name="case_id" value="\d+"><input type="hidden" name="job_id" value="(\d+)"/', $after, $jm);
 $r = $operator->request('POST', '/kintone/api/roster_action.php', ['_csrf' => $cm[1] ?? '', 'action' => 'run_now', 'case_id' => $caseId, 'job_id' => $jm[1] ?? 0]);
 $after = $operator->request('GET', '/kintone/roster_detail.php?case_id=' . $caseId)['body'];

@@ -1290,6 +1290,7 @@ function renderOverview(form) {
       chip(true, 'send', `ボタン「${settings.submit_button_label || '送信する'}」`),
       settings.form_type === 'roster' ? chip(true, 'users', `部員名簿フォーム（${settings.roster_fiscal_year || '年度未設定'}年度）`) : '',
       settings.form_type === 'roster' && settings.roster_officer_sync ? chip(true, 'shield', '役員の登録も受付') : '',
+      settings.form_type === 'roster' ? chip(settings.roster_review_notify !== false, 'mail', settings.roster_review_notify !== false ? '差し戻し・承認をメールで通知' : 'メールで通知しない') : '',
     ].join('');
   }
 
@@ -1369,6 +1370,8 @@ function fillEditor(form) {
   editor.elements.roster_phone_required_scope.value = form?.settings?.roster_phone_required_scope || 'officers';
   editor.elements.roster_phone_required_manager.checked = Boolean(form?.settings?.roster_phone_required_manager);
   editor.elements.roster_officer_sync.checked = Boolean(form?.settings?.roster_officer_sync);
+  // 設定がない（通知を入れる前に作った）フォームも通知する
+  editor.elements.roster_review_notify.checked = form?.settings?.roster_review_notify !== false;
   syncFormTypeVisibility(editor);
 
   const fieldRoot = document.getElementById('field-builder-list');
@@ -1387,7 +1390,7 @@ const shortText = (value, length = 18) => {
 const SETTINGS_SECTION_STATES = {
   roster: (el) => ({
     on: true,
-    text: `${el.roster_fiscal_year.value ? `${el.roster_fiscal_year.value}年度` : '対象年度が未設定'}${el.roster_officer_sync.checked ? '・役員の登録も受付' : ''}`,
+    text: `${el.roster_fiscal_year.value ? `${el.roster_fiscal_year.value}年度` : '対象年度が未設定'}${el.roster_officer_sync.checked ? '・役員の登録も受付' : ''}${el.roster_review_notify.checked ? '・メールで通知' : ''}`,
   }),
   period: (el) => {
     const start = el.public_start_date.value;
@@ -2621,6 +2624,7 @@ function bindEvents() {
         roster_phone_required_scope: form.elements.roster_phone_required_scope?.value || 'officers',
         roster_phone_required_manager: form.elements.roster_phone_required_manager?.checked || false,
         roster_officer_sync: form.elements.roster_officer_sync?.checked || false,
+        roster_review_notify: form.elements.roster_review_notify?.checked || false,
       },
       fields: collectFields(),
     };
