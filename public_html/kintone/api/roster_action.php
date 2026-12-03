@@ -29,21 +29,26 @@ try {
         case 'return':
             $revisionId = (int)($_POST['revision_id'] ?? 0);
             roster_staff_return($caseId, $revisionId, (string)($_POST['reason'] ?? ''), $actor);
-            kintone_write_audit_log('kintone.roster.return', 'roster_case', (string)$caseId, ['revision_id' => $revisionId], $user);
-            kt_roster_flash_redirect($back, 'success', '差し戻しました。団体の提出画面に理由が表示されます。');
+            // 差し戻しは保存済み。通知メールの失敗は差し戻しを取り消さず、警告として表示する
+            $notice = roster_review_notify($caseId, $revisionId, 'return', $actor);
+            kintone_write_audit_log('kintone.roster.return', 'roster_case', (string)$caseId, ['revision_id' => $revisionId, 'notify' => $notice['status']], $user);
+            kt_roster_flash_redirect($back, kt_roster_notify_flash_type($notice), '差し戻しました。団体の提出画面に理由が表示されます。' . kt_roster_notify_message($notice));
 
         case 'accept':
             $revisionId = (int)($_POST['revision_id'] ?? 0);
             $result = roster_staff_accept($caseId, $revisionId, (string)($_POST['compare_token'] ?? ''), $actor, (string)($_POST['officer_fingerprint'] ?? ''));
+            // 承認の通知は accept を新しく保存したときだけ（連打・再送では送らない）
+            $notice = $result['already'] ? null : roster_review_notify($caseId, $revisionId, 'accept', $actor);
             kintone_write_audit_log('kintone.roster.accept', 'roster_case', (string)$caseId, [
                 'revision_id' => $revisionId,
                 'acceptance_id' => $result['acceptance_id'],
                 'job_id' => $result['job_id'],
                 'already' => $result['already'],
+                'notify' => $notice['status'] ?? null,
             ], $user);
-            kt_roster_flash_redirect($back, 'success', $result['already']
+            kt_roster_flash_redirect($back, $notice !== null ? kt_roster_notify_flash_type($notice) : 'success', $result['already']
                 ? 'この版はすでに accept 済みです（ジョブ #' . $result['job_id'] . '）。'
-                : 'accept しました。反映ジョブ #' . $result['job_id'] . ' を登録しました。次回の定期実行で kintone へ反映されます。' . (!empty($result['officers']) ? '役員（登録者・役員台帳）も計画どおりに反映します。' : ''));
+                : 'accept しました。反映ジョブ #' . $result['job_id'] . ' を登録しました。次回の定期実行で kintone へ反映されます。' . (!empty($result['officers']) ? '役員（登録者・役員台帳）も計画どおりに反映します。' : '') . kt_roster_notify_message($notice));
 
         case 'revoke':
             $jobId = (int)($_POST['job_id'] ?? 0);

@@ -117,6 +117,13 @@ function roster_default_config(): array
             'heartbeat_stale_minutes' => 30,
             'verification_retention_days' => 30,
         ],
+        // 差し戻し・承認の団体メールへの通知（送るかどうかはフォームごとの設定。送信方法は verification.mail_transport と同じ）
+        'notify' => [
+            // 通知メールに入れる提出フォームのURL（このURL + #URL用の名前）。空ならリンクを入れない
+            'form_base_url' => 'https://forms.fit-sc.jp/',
+            'return_subject' => '【部員名簿】差し戻しのお知らせ',
+            'accept_subject' => '【部員名簿】承認のお知らせ',
+        ],
         // Forms 管理画面の提出一覧から kintone管理サイトの提出詳細へ移動するときのURL（末尾 /）
         'kintone_site_base_url' => '',
     ];
@@ -223,6 +230,7 @@ require_once __DIR__ . '/officers.php';
 require_once __DIR__ . '/kintone_adapter.php';
 require_once __DIR__ . '/directory.php';
 require_once __DIR__ . '/case_service.php';
+require_once __DIR__ . '/notify.php';
 require_once __DIR__ . '/officer_plan.php';
 require_once __DIR__ . '/officer_apply.php';
 require_once __DIR__ . '/ledger_refresh.php';
