@@ -52,31 +52,40 @@ function section(string $title): void
 {
     echo "\n# {$title}\n";
 }
-function member(string $sid, string $name, string $role = '-', string $status = '在籍'): array
+function member(string $sid, string $name, array $roles, string $status = '在籍'): array
 {
-    return ['key' => 'k' . $sid, 'kintone_row_id' => null, 'membership_status' => $status, 'name' => $name, 'student_id' => $sid, 'role' => $role, 'phone_number' => '090-0000-0000', 'uses_group_email' => false, 'is_website_editor' => false];
-}
-function declared(string $sid, string $family, string $given, array $over = []): array
-{
-    return $over + ['student_id' => $sid, 'family_name' => $family, 'personal_name' => $given, 'mail' => strtolower($sid) . '@bene.fit.ac.jp', 'depend' => '情報工学科', 'type' => '大学 学生', 'org_depend_state' => '無'];
+    [$family, $given] = explode(' ', $name);
+    return ['key' => 'k' . $sid, 'kintone_row_id' => null, 'membership_status' => $status, 'family_name' => $family, 'personal_name' => $given, 'student_id' => $sid, 'roles' => $roles, 'phone_number' => '090-0000-0000', 'uses_group_email' => false, 'is_website_editor' => false];
 }
 function person(int $id, string $sid, string $family, string $given, array $over = []): array
 {
-    return $over + ['id' => $id, 'revision' => 3, 'student_id' => $sid, 'family_name' => $family, 'personal_name' => $given, 'mail' => strtolower($sid) . '@bene.fit.ac.jp', 'depend' => '情報工学科', 'type' => '大学 学生', 'org_depend_state' => '無'];
+    return $over + ['id' => $id, 'revision' => 3, 'student_id' => $sid, 'family_name' => $family, 'personal_name' => $given, 'mail' => roster_student_profile($sid)['mail'] ?? '', 'depend' => '大学院', 'type' => '大学院 学生', 'org_depend_state' => '無'];
 }
-/** 名簿の行と、役員の申告（姓・名は名簿の氏名を空白で分けたもの）をまとめて作る */
+/**
+ * 名簿の行を作る。役職のチェックは役員枠の割り当て（$slots）から作り、枠を持たない人は名簿の役職（$role）をチェックする。
+ * 画面と同じく、チェックから決まる枠が $slots と一致することを確かめる（テストの前提の誤りを早く見つける）。
+ */
 function roster_input(array $members, array $slots): array
 {
+    $slotRoles = array_column(roster_officer_slot_definitions(), 'role', 'key');
     $rows = [];
-    $people = [];
     foreach ($members as [$sid, $name, $role, $status]) {
-        $rows[] = member($sid, $name, $role, $status);
-        if (in_array($sid, $slots, true)) {
-            [$family, $given] = explode(' ', $name);
-            $people[] = declared($sid, $family, $given);
+        $roles = [];
+        foreach ($slots as $key => $holder) {
+            if ($holder === $sid) {
+                $roles[] = $slotRoles[$key];
+            }
         }
+        if ($roles === [] && $role !== '-') {
+            $roles[] = $role;
+        }
+        $rows[] = member($sid, $name, $roles, $status);
     }
-    return [$rows, ['slots' => $slots, 'people' => $people]];
+    $derived = array_filter(roster_officers_from_rows(roster_normalize_rows($rows))['slots'], static fn(string $v): bool => $v !== '');
+    if ($derived != $slots) {
+        throw new LogicException('役職のチェックから決まる枠が想定と違います: ' . json_encode($derived));
+    }
+    return $rows;
 }
 function ledger_slots(FakeKintone $fake, array $map): array
 {
@@ -120,9 +129,9 @@ $staff = ['id' => 9001, 'login_id' => 'staff01', 'display_name' => '担当 花�
 $admin = ['id' => 9002, 'login_id' => 'admin01', 'display_name' => '管理 太郎'];
 $tenant = roster_kintone_tenant();
 
-$submit = static function (array $form, array $rows, ?array $off, string $code) use ($pdo): array {
+$submit = static function (array $form, array $rows, string $code) use ($pdo): array {
     $case = roster_case_find($pdo, $form['id'], 2026, $code);
-    return roster_group_submit($form, roster_directory_get($code, $pdo), ['verification_id' => 0], $rows, (int)($case['draft_version'] ?? 0), '提出 者', '127.0.0.1', $off);
+    return roster_group_submit($form, roster_directory_get($code, $pdo), ['verification_id' => 0], $rows, (int)($case['draft_version'] ?? 0), '提出 者', '127.0.0.1');
 };
 $planFor = static function (array $saved) use ($pdo): ?array {
     return roster_officer_build_plan(roster_case_by_id($pdo, $saved['case_id']), roster_revision_by_id($pdo, $saved['revision_id']));
@@ -145,17 +154,17 @@ $job = static fn(int $id): array => roster_job_by_id($pdo, $id);
 $caseOf = static fn(array $saved): array => roster_case_by_id($pdo, $saved['case_id']);
 
 // CA056 の現状: ID22 に4名、ID21 に現行1件（団体キー移行済み）
-$fake->people = [person(1, 'BM001', '代表', '一郎'), person(2, 'BM002', '会計', '二郎'), person(3, 'BM003', '総務', '三郎'), person(4, 'BM004', '副代', '四郎')];
+$fake->people = [person(1, 'BM24001', '代表', '一郎'), person(2, 'BM24002', '会計', '二郎'), person(3, 'BM24003', '総務', '三郎'), person(4, 'BM24004', '副代', '四郎')];
 $fake->officerRecords = [[
     'id' => 500, 'revision' => 7, 'group_id' => 'CA056', 'group_name' => '福工大謎解きサークル', 'group_org' => ['CA056'], 'register_date' => '2025-04-01', 'group_key' => 'CA056',
-    'slots' => ledger_slots($fake, ['representative' => 'BM001', 'deputy_representative_1' => 'BM004', 'accountant' => 'BM002', 'general_affairs_1' => 'BM003']),
+    'slots' => ledger_slots($fake, ['representative' => 'BM24001', 'deputy_representative_1' => 'BM24004', 'accountant' => 'BM24002', 'general_affairs_1' => 'BM24003']),
 ]];
-$sameMembers = [['BM001', '代表 一郎', '代表者', '在籍'], ['BM004', '副代 四郎', '副代表者', '在籍'], ['BM002', '会計 二郎', '会計長', '在籍'], ['BM003', '総務 三郎', '総務', '在籍'], ['BM006', '部員 六郎', '-', '在籍']];
-$sameSlots = ['representative' => 'BM001', 'deputy_representative_1' => 'BM004', 'accountant' => 'BM002', 'general_affairs_1' => 'BM003'];
+$sameMembers = [['BM24001', '代表 一郎', '代表者', '在籍'], ['BM24004', '副代 四郎', '副代表者', '在籍'], ['BM24002', '会計 二郎', '会計長', '在籍'], ['BM24003', '総務 三郎', '総務', '在籍'], ['BM24006', '部員 六郎', '-', '在籍']];
+$sameSlots = ['representative' => 'BM24001', 'deputy_representative_1' => 'BM24004', 'accountant' => 'BM24002', 'general_affairs_1' => 'BM24003'];
 
 section('書込み対象でない団体（第1段階との互換）');
-[$rows, $off] = roster_input($sameMembers, $sameSlots);
-$s0 = $submit($form, $rows, $off, 'CA056');
+$rows = roster_input($sameMembers, $sameSlots);
+$s0 = $submit($form, $rows, 'CA056');
 $plan0 = $planFor($s0);
 check($plan0['gate']['enabled'] === false && str_contains($plan0['gate']['reason'], '書込み対象に指定されていません'), '団体を指定するまでは書込み対象にならない', $plan0['gate']);
 $a0 = $accept($s0, '');
@@ -179,7 +188,7 @@ check($planFor($s0)['gate']['enabled'] === true, '指定後は書込み対象に
 
 section('幹部交代なし：登録日と代表者履歴を保持');
 clock('2026-02-01 10:00:00');
-$s1 = $submit($form, $rows, $off, 'CA056');
+$s1 = $submit($form, $rows, 'CA056');
 $plan1 = $planFor($s1);
 check($plan1['writable'] === true && $plan1['ledger']['register_date_mode'] === 'keep' && $plan1['representative']['changed'] === false, '構成が同じなら書込み可能な計画で、登録日は維持', ['wb' => $plan1['write_blockers'], 'b' => $plan1['blockers']]);
 $e = null;
@@ -199,13 +208,13 @@ $st = $steps($a1['job_id']);
 check(($r['status'] ?? '') === 'applied', '全ステップを確認して反映済み', $r);
 check($st['person_1']['write_kind'] === 'none' && $st['ledger']['write_kind'] === 'none' && $fake->officerWrites() === 0, '既存参照と変更のない台帳は書き込まずに照合済み', array_column($st, 'write_kind', 'step_key'));
 check($ledgerOf('CA056')[0]['register_date'] === '2025-04-01' && $ledgerOf('CA056')[0]['revision'] === 7, 'ID21 の登録日とリビジョンは変わらない');
-check(count($events('CA056', 'baseline')) === 1 && $events('CA056', 'change') === [] && $events('CA056', 'baseline')[0]['new_student_id'] === 'BM001', '初回の書込み前に現任代表者を履歴の基準にし、交代は記録しない', $history('CA056'));
+check(count($events('CA056', 'baseline')) === 1 && $events('CA056', 'change') === [] && $events('CA056', 'baseline')[0]['new_student_id'] === 'BM24001', '初回の書込み前に現任代表者を履歴の基準にし、交代は記録しない', $history('CA056'));
 
 section('幹部の変更：日付をまたいで反映・再試行しても accept 日を使う');
-$changeMembers = [['BM005', '新代 五郎', '代表者', '入部'], ['BM001', '代表 一郎', '副代表者', '在籍'], ['BM002', '会計 二郎', '会計長', '在籍'], ['BM003', '総務 三郎', '総務', '在籍'], ['BM006', '部員 六郎', '-', '在籍'], ['BM004', '副代 四郎', '副代表者', '卒部']];
-[$rows2, $off2] = roster_input($changeMembers, ['representative' => 'BM005', 'deputy_representative_1' => 'BM001', 'accountant' => 'BM002', 'general_affairs_1' => 'BM003']);
+$changeMembers = [['BM24005', '新代 五郎', '代表者', '入部'], ['BM24001', '代表 一郎', '副代表者', '在籍'], ['BM24002', '会計 二郎', '会計長', '在籍'], ['BM24003', '総務 三郎', '総務', '在籍'], ['BM24006', '部員 六郎', '-', '在籍'], ['BM24004', '副代 四郎', '副代表者', '卒部']];
+$rows2 = roster_input($changeMembers, ['representative' => 'BM24005', 'deputy_representative_1' => 'BM24001', 'accountant' => 'BM24002', 'general_affairs_1' => 'BM24003']);
 clock('2026-02-10 23:30:00');
-$s2 = $submit($form, $rows2, $off2, 'CA056');
+$s2 = $submit($form, $rows2, 'CA056');
 $plan2 = $planFor($s2);
 check($plan2['writable'] === true && $plan2['ledger']['register_date_mode'] === 'accept_date' && $plan2['representative']['changed'] === true, '代表者の交代を含む計画（登録日は accept 日）', ['wb' => $plan2['write_blockers'], 'b' => $plan2['blockers']]);
 clock('2026-02-10 23:59:30');
@@ -218,27 +227,27 @@ $r = $run($a2['job_id']);
 $fake->inject = null;
 $st = $steps($a2['job_id']);
 check(($r['status'] ?? '') === 'unknown' && $st['ledger']['status'] === 'unknown' && $st['roster']['status'] === 'verified', '台帳の送信後に通信が切れたら、そのステップだけ結果確認待ち（ID20 は確認済みのまま）', array_column($st, 'status', 'step_key'));
-check(count($peopleWith('BM005')) === 1 && $st[array_search('BM005', array_column($snap2['officers']['people'], 'student_id', 'step_key'), true)]['status'] === 'verified', '未登録の新代表者を ID22 に1件登録して読み戻した');
+check(count($peopleWith('BM24005')) === 1 && $st[array_search('BM24005', array_column($snap2['officers']['people'], 'student_id', 'step_key'), true)]['status'] === 'verified', '未登録の新代表者を ID22 に1件登録して読み戻した');
 check($events('CA056', 'change') === [], '交代の確定前（読戻し前）は履歴に記録しない');
 clock('2026-02-11 00:20:00');
 $fake->appCalls = [];
 $r = $run($a2['job_id']);
 $ledger = $ledgerOf('CA056')[0];
 check(($r['status'] ?? '') === 'applied' && $fake->officerWrites() === 0, '照合で反映済みと確認でき、同じ書込みを繰り返さない', $r);
-check($ledger['register_date'] === '2026-02-10' && $ledger['slots']['representative_stundet_id'] === 'BM005' && $ledger['slots']['representative_name'] === '新代五郎', '日付をまたいでも登録日は accept 日（2月10日）。代表者は交代', $ledger);
+check($ledger['register_date'] === '2026-02-10' && $ledger['slots']['representative_stundet_id'] === 'BM24005' && $ledger['slots']['representative_name'] === '新代五郎', '日付をまたいでも登録日は accept 日（2月10日）。代表者は交代', $ledger);
 $changes = $events('CA056', 'change');
-check(count($changes) === 1 && $changes[0]['previous_student_id'] === 'BM001' && $changes[0]['new_student_id'] === 'BM005' && $changes[0]['appointed_on'] === null, '交代を一度だけ履歴に記録（前任・後任、就任日は不明なら空欄）', $changes);
-check(count($ledgerOf('CA056')) === 1 && count($peopleWith('BM005')) === 1, 'ID21 は1件のまま、ID22 の新規登録も1件のまま');
+check(count($changes) === 1 && $changes[0]['previous_student_id'] === 'BM24001' && $changes[0]['new_student_id'] === 'BM24005' && $changes[0]['appointed_on'] === null, '交代を一度だけ履歴に記録（前任・後任、就任日は不明なら空欄）', $changes);
+check(count($ledgerOf('CA056')) === 1 && count($peopleWith('BM24005')) === 1, 'ID21 は1件のまま、ID22 の新規登録も1件のまま');
 check((int)$caseOf($s2)['last_applied_revision_number'] === (int)$s2['revision_number'], 'ID20 の最終反映版は ID20 の読戻し時に更新');
 
 section('代表者交代後、履歴確定前に処理が中断した場合');
-$fake->people[] = person(6, 'BM006', '部員', '六郎');
-[$rows3, $off3] = roster_input(
-    [['BM006', '部員 六郎', '代表者', '在籍'], ['BM001', '代表 一郎', '副代表者', '在籍'], ['BM002', '会計 二郎', '会計長', '在籍'], ['BM003', '総務 三郎', '総務', '在籍'], ['BM005', '新代 五郎', '-', '在籍']],
-    ['representative' => 'BM006', 'deputy_representative_1' => 'BM001', 'accountant' => 'BM002', 'general_affairs_1' => 'BM003']
+$fake->people[] = person(6, 'BM24006', '部員', '六郎');
+$rows3 = roster_input(
+    [['BM24006', '部員 六郎', '代表者', '在籍'], ['BM24001', '代表 一郎', '副代表者', '在籍'], ['BM24002', '会計 二郎', '会計長', '在籍'], ['BM24003', '総務 三郎', '総務', '在籍'], ['BM24005', '新代 五郎', '-', '在籍']],
+    ['representative' => 'BM24006', 'deputy_representative_1' => 'BM24001', 'accountant' => 'BM24002', 'general_affairs_1' => 'BM24003']
 );
 clock('2026-03-01 09:00:00');
-$s3 = $submit($form, $rows3, $off3, 'CA056');
+$s3 = $submit($form, $rows3, 'CA056');
 $a3 = $accept($s3);
 // ID21 の書込み後、読戻しの前にプロセスが止まった（リースを失ったまま）ことを再現する
 $fake->inject = static function ($m, $p, $payload) {
@@ -250,7 +259,7 @@ $fake->inject = static function ($m, $p, $payload) {
 $r = $run($a3['job_id']);
 $fake->inject = null;
 check(($r['status'] ?? '') === 'lease_lost' && $job($a3['job_id'])['status'] === 'running' && $steps($a3['job_id'])['ledger']['phase'] === 'written', '書込み後に停止すると、ジョブは実行中・台帳ステップは送信済みのまま残る', $r);
-check($ledgerOf('CA056')[0]['slots']['representative_stundet_id'] === 'BM006' && count($events('CA056', 'change')) === 1, 'kintone では交代済みだが、履歴はまだ確定していない');
+check($ledgerOf('CA056')[0]['slots']['representative_stundet_id'] === 'BM24006' && count($events('CA056', 'change')) === 1, 'kintone では交代済みだが、履歴はまだ確定していない');
 $pdo->prepare('UPDATE roster_apply_jobs SET lease_expires_at = :past WHERE id = :id')->execute([':past' => roster_now_sql(-60), ':id' => $a3['job_id']]);
 $recovered = roster_worker_recover_leases($pdo);
 check($recovered === 1 && $job($a3['job_id'])['status'] === 'unknown' && $steps($a3['job_id'])['ledger']['status'] === 'unknown', '期限切れのリースを復旧すると、送信済みのステップは結果確認待ちになる');
@@ -258,17 +267,17 @@ $fake->appCalls = [];
 $r = $run($a3['job_id']);
 $changes = $events('CA056', 'change');
 check(($r['status'] ?? '') === 'applied' && $fake->officerWrites() === 0, '保存済みの計画から照合を再開し、書込みは繰り返さない', $r);
-check(count($changes) === 2 && $changes[1]['previous_student_id'] === 'BM005' && $changes[1]['new_student_id'] === 'BM006', '同じ交代を重複登録せず、一度だけ確定する', $changes);
+check(count($changes) === 2 && $changes[1]['previous_student_id'] === 'BM24005' && $changes[1]['new_student_id'] === 'BM24006', '同じ交代を重複登録せず、一度だけ確定する', $changes);
 $pdo->prepare('UPDATE roster_apply_jobs SET status = "unknown", next_run_at = :now WHERE id = :id')->execute([':now' => roster_now_sql(), ':id' => $a3['job_id']]);
 $r = $run($a3['job_id']);
 check(count($events('CA056', 'change')) === 2, '確定後に照合をもう一度実行しても、履歴は増えない', $events('CA056', 'change'));
 
 section('総務の空席と、任意枠の退任者の解除');
-[$rows4, $off4] = roster_input(
-    [['BM006', '部員 六郎', '代表者', '在籍'], ['BM001', '代表 一郎', '副代表者', '在籍'], ['BM002', '会計 二郎', '会計長', '在籍'], ['BM003', '総務 三郎', '-', '退部'], ['BM005', '新代 五郎', '-', '在籍'], ['BM007', '平 七郎', '-', '入部']],
-    ['representative' => 'BM006', 'deputy_representative_1' => 'BM001', 'accountant' => 'BM002']
+$rows4 = roster_input(
+    [['BM24006', '部員 六郎', '代表者', '在籍'], ['BM24001', '代表 一郎', '副代表者', '在籍'], ['BM24002', '会計 二郎', '会計長', '在籍'], ['BM24003', '総務 三郎', '-', '退部'], ['BM24005', '新代 五郎', '-', '在籍'], ['BM24007', '平 七郎', '-', '入部']],
+    ['representative' => 'BM24006', 'deputy_representative_1' => 'BM24001', 'accountant' => 'BM24002']
 );
-$s4 = $submit($form, $rows4, $off4, 'CA056');
+$s4 = $submit($form, $rows4, 'CA056');
 $plan4 = $planFor($s4);
 $ga1 = array_column($plan4['slots'], null, 'key')['general_affairs_1'];
 check($plan4['writable'] === true && $ga1['operation'] === 'clear', '総務1を空席として受け付け、退部した担当者の解除を計画する', $ga1);
@@ -282,11 +291,11 @@ check($ledger['register_date'] === '2026-03-05', '解除を含む変更の登録
 
 section('総務1が必須の旧設定では書き込まない');
 $fake->officerFieldsMigrated = false;
-[$rows5, $off5] = roster_input(
-    [['BM006', '部員 六郎', '代表者', '在籍'], ['BM001', '代表 一郎', '副代表者', '在籍'], ['BM002', '会計 二郎', '会計長', '在籍'], ['BM005', '新代 五郎', '総務', '在籍'], ['BM007', '平 七郎', '-', '入部']],
-    ['representative' => 'BM006', 'deputy_representative_1' => 'BM001', 'accountant' => 'BM002', 'general_affairs_2' => 'BM005']
+$rows5 = roster_input(
+    [['BM24006', '部員 六郎', '代表者', '在籍'], ['BM24001', '代表 一郎', '副代表者', '在籍'], ['BM24002', '会計 二郎', '会計長', '在籍'], ['BM24005', '新代 五郎', '総務', '在籍'], ['BM24007', '平 七郎', '-', '入部']],
+    ['representative' => 'BM24006', 'deputy_representative_1' => 'BM24001', 'accountant' => 'BM24002', 'general_affairs_1' => 'BM24005']
 );
-$s5 = $submit($form, $rows5, $off5, 'CA056');
+$s5 = $submit($form, $rows5, 'CA056');
 $plan5 = $planFor($s5);
 check($plan5['writable'] === false && (bool)array_filter($plan5['write_blockers'], static fn($m) => str_contains($m, 'general_affairs_1_stundet_id')), '旧設定（総務1が必須・一意キーなし）は書き込む前に解消が必要', $plan5['write_blockers']);
 $e = null;
@@ -302,12 +311,12 @@ $fake->people[1]['family_name'] = '別人';
 $plan5 = $planFor($s5);
 check($plan5['writable'] === false && (bool)array_filter($plan5['blockers'], static fn($m) => str_contains($m, '氏名が登録者と一致しない')), '既存の登録者と氏名が一致しなければ役員反映を保留', $plan5['blockers']);
 $fake->people[1]['family_name'] = '会計';
-$fake->people[] = person(8, 'ZZ999', '他', '人', ['mail' => 'bm007@bene.fit.ac.jp']);
-[$rows6, $off6] = roster_input(
-    [['BM006', '部員 六郎', '代表者', '在籍'], ['BM001', '代表 一郎', '副代表者', '在籍'], ['BM002', '会計 二郎', '会計長', '在籍'], ['BM007', '平 七郎', '総務', '入部'], ['BM005', '新代 五郎', '-', '在籍']],
-    ['representative' => 'BM006', 'deputy_representative_1' => 'BM001', 'accountant' => 'BM002', 'general_affairs_1' => 'BM007']
+$fake->people[] = person(8, 'ZZ999', '他', '人', ['mail' => 'mbm24007@bene.fit.ac.jp']);
+$rows6 = roster_input(
+    [['BM24006', '部員 六郎', '代表者', '在籍'], ['BM24001', '代表 一郎', '副代表者', '在籍'], ['BM24002', '会計 二郎', '会計長', '在籍'], ['BM24007', '平 七郎', '総務', '入部'], ['BM24005', '新代 五郎', '-', '在籍']],
+    ['representative' => 'BM24006', 'deputy_representative_1' => 'BM24001', 'accountant' => 'BM24002', 'general_affairs_1' => 'BM24007']
 );
-$s6 = $submit($form, $rows6, $off6, 'CA056');
+$s6 = $submit($form, $rows6, 'CA056');
 $plan6 = $planFor($s6);
 check($plan6['writable'] === false && (bool)array_filter($plan6['blockers'], static fn($m) => str_contains($m, 'メールアドレスが別の学籍番号')), '未登録者のメールが他人の登録と衝突すれば保留（推測で紐付けない）', $plan6['blockers']);
 array_pop($fake->people);
@@ -315,8 +324,8 @@ $plan6 = $planFor($s6);
 $a6 = $accept($s6);
 // accept 後、ワーカーが動く前に別経路で同じ人物が申告どおりに登録された → 一意制約に当たっても同じ人物として確定する
 $fake->inject = static function ($m, $p, $payload, $f) {
-    if ($m === 'POST' && (int)($payload['app'] ?? 0) === 22 && ($payload['record']['student_id']['value'] ?? '') === 'BM007') {
-        $f->people[] = person(9, 'BM007', '平', '七郎');
+    if ($m === 'POST' && (int)($payload['app'] ?? 0) === 22 && ($payload['record']['student_id']['value'] ?? '') === 'BM24007') {
+        $f->people[] = person(9, 'BM24007', '平', '七郎');
     }
     return null;
 };
@@ -324,17 +333,17 @@ $r = $run($a6['job_id']);
 $fake->inject = null;
 $st = $steps($a6['job_id']);
 $personStep = array_values(array_filter($st, static fn($s) => (string)$s['target_app'] === 'people' && (int)$s['target_record_id'] === 9));
-check(($r['status'] ?? '') === 'applied' && count($peopleWith('BM007')) === 1 && $personStep !== [], '一意制約に当たったら学籍番号で照合し直し、申告どおりの人物だけを参照する', ['r' => $r, 'st' => array_column($st, 'status', 'step_key')]);
+check(($r['status'] ?? '') === 'applied' && count($peopleWith('BM24007')) === 1 && $personStep !== [], '一意制約に当たったら学籍番号で照合し直し、申告どおりの人物だけを参照する', ['r' => $r, 'st' => array_column($st, 'status', 'step_key')]);
 
 section('一部反映：ID20 の確認後に ID22 が変わった場合');
-[$rows7, $off7] = roster_input(
-    [['BM006', '部員 六郎', '代表者', '在籍'], ['BM001', '代表 一郎', '副代表者', '在籍'], ['BM002', '会計 二郎', '会計長', '在籍'], ['BM007', '平 七郎', '総務', '在籍'], ['BM005', '新代 五郎', '-', '在籍'], ['BM008', '入部 八郎', '-', '入部']],
-    ['representative' => 'BM006', 'deputy_representative_1' => 'BM001', 'accountant' => 'BM002', 'general_affairs_1' => 'BM007']
+$rows7 = roster_input(
+    [['BM24006', '部員 六郎', '代表者', '在籍'], ['BM24001', '代表 一郎', '副代表者', '在籍'], ['BM24002', '会計 二郎', '会計長', '在籍'], ['BM24007', '平 七郎', '総務', '在籍'], ['BM24005', '新代 五郎', '-', '在籍'], ['BM24008', '入部 八郎', '-', '入部']],
+    ['representative' => 'BM24006', 'deputy_representative_1' => 'BM24001', 'accountant' => 'BM24002', 'general_affairs_1' => 'BM24007']
 );
 clock('2026-04-01 10:00:00');
-$s7 = $submit($form, $rows7, $off7, 'CA056');
+$s7 = $submit($form, $rows7, 'CA056');
 $a7 = $accept($s7);
-$fake->people[0]['family_name'] = '改姓';  // accept 後に BM001 の氏名が登録者アプリで変わった
+$fake->people[0]['family_name'] = '改姓';  // accept 後に BM24001 の氏名が登録者アプリで変わった
 $r = $run($a7['job_id']);
 $st = $steps($a7['job_id']);
 $case7 = $caseOf($s7);
@@ -351,12 +360,12 @@ check($st['roster']['write_kind'] === 'none' && (int)$job($a7b['job_id'])['befor
 section('5人全員が幹部、代表者が会計長も兼務（新設団体）');
 roster_officer_target_set('CA001', $form['id'], $admin);
 $fake->groups[1]['revision'] = 1;
-[$rows8, $off8] = roster_input(
-    [['X1', '兼務 太郎', '会計長', '在籍'], ['X2', '副部 次郎', '副代表者', '在籍'], ['X3', '総務 三子', '総務', '在籍'], ['X4', '副会 四子', '副会計長', '在籍'], ['X5', '支援 五子', 'マネージャー', '入部']],
-    ['representative' => 'X1', 'accountant' => 'X1', 'deputy_representative_1' => 'X2', 'general_affairs_1' => 'X3', 'deputy_accountant_1' => 'X4', 'general_affairs_2' => 'X5']
+$rows8 = roster_input(
+    [['BM24101', '兼務 太郎', '会計長', '在籍'], ['BM24102', '副部 次郎', '副代表者', '在籍'], ['BM24103', '総務 三子', '総務', '在籍'], ['BM24104', '副会 四子', '副会計長', '在籍'], ['BM24105', '支援 五子', 'マネージャー', '入部']],
+    ['representative' => 'BM24101', 'accountant' => 'BM24101', 'deputy_representative_1' => 'BM24102', 'general_affairs_1' => 'BM24103', 'deputy_accountant_1' => 'BM24104', 'general_affairs_2' => 'BM24105']
 );
 clock('2026-04-10 15:00:00');
-$s8 = $submit($form, $rows8, $off8, 'CA001');
+$s8 = $submit($form, $rows8, 'CA001');
 $plan8 = $planFor($s8);
 check($plan8['writable'] === true && $plan8['ledger']['operation'] === 'create' && count($plan8['people']) === 5, '兼務する人の照合は1人分。台帳は新規作成', ['wb' => $plan8['write_blockers'], 'b' => $plan8['blockers']]);
 $a8 = $accept($s8);
@@ -368,20 +377,20 @@ check(($r['status'] ?? '') === 'unknown' && count($ledgerOf('CA001')) === 1, '�
 $r = $run($a8['job_id']);
 $created = $ledgerOf('CA001');
 check(($r['status'] ?? '') === 'applied' && count($created) === 1 && $created[0]['group_key'] === 'CA001' && $created[0]['register_date'] === '2026-04-10', '照合で確定し、ID21 は1件・団体キーと登録日（accept 日）付き', $created);
-check($created[0]['slots']['representative_stundet_id'] === 'X1' && $created[0]['slots']['accountant_stundet_id'] === 'X1' && $created[0]['slots']['accountant_name'] === '兼務太郎', 'ID21 の異なる枠に同じ人物を設定', $created[0]['slots']);
-check(count($peopleWith('X1')) === 1 && count($peopleWith('X5')) === 1, '兼務する人の ID22 は1件');
+check($created[0]['slots']['representative_stundet_id'] === 'BM24101' && $created[0]['slots']['accountant_stundet_id'] === 'BM24101' && $created[0]['slots']['accountant_name'] === '兼務太郎', 'ID21 の異なる枠に同じ人物を設定', $created[0]['slots']);
+check(count($peopleWith('BM24101')) === 1 && count($peopleWith('BM24105')) === 1, '兼務する人の ID22 は1件');
 $base = $events('CA001', 'baseline');
-check(count($base) === 1 && $base[0]['new_student_id'] === 'X1' && $events('CA001', 'change') === [], '新設団体は初回登録した代表者を履歴の起点にする', $history('CA001'));
+check(count($base) === 1 && $base[0]['new_student_id'] === 'BM24101' && $events('CA001', 'change') === [], '新設団体は初回登録した代表者を履歴の起点にする', $history('CA001'));
 
 section('同じ団体の並行追加と、別フォームとの競合');
 roster_officer_target_set('OR001', $form['id'], $admin);
-[$rows9, $off9] = roster_input(
-    [['Y1', '自治 一郎', '代表者', '在籍'], ['Y2', '自治 二郎', '副代表者', '在籍'], ['Y3', '自治 三郎', '会計長', '在籍'], ['Y4', '自治 四郎', '-', '在籍'], ['Y5', '自治 五郎', '-', '在籍']],
-    ['representative' => 'Y1', 'deputy_representative_1' => 'Y2', 'accountant' => 'Y3']
+$rows9 = roster_input(
+    [['BM24201', '自治 一郎', '代表者', '在籍'], ['BM24202', '自治 二郎', '副代表者', '在籍'], ['BM24203', '自治 三郎', '会計長', '在籍'], ['BM24204', '自治 四郎', '-', '在籍'], ['BM24205', '自治 五郎', '-', '在籍']],
+    ['representative' => 'BM24201', 'deputy_representative_1' => 'BM24202', 'accountant' => 'BM24203']
 );
-$s9 = $submit($form, $rows9, $off9, 'OR001');
+$s9 = $submit($form, $rows9, 'OR001');
 $a9 = $accept($s9);
-$sOther = $submit($formOff, $rows9, null, 'OR001');
+$sOther = $submit($formOff, $rows9, 'OR001');
 $e = null;
 try {
     $accept($sOther, '');
@@ -389,17 +398,17 @@ try {
 }
 check($e instanceof RosterException && $e->reason === 'busy' && str_contains($e->getMessage(), '別の名簿'), '同じ団体の別フォームの accept は、未完了の反映がある間は拒否', $e?->getMessage());
 // accept 後、標準画面から同じ団体の台帳が作られた
-$fake->people[] = person(20, 'Y1', '自治', '一郎');
-$fake->officerRecords[] = ['id' => 900, 'revision' => 1, 'group_id' => 'OR001', 'group_name' => '学生自治会', 'register_date' => '2026-04-01', 'group_key' => 'OR001', 'slots' => ledger_slots($fake, ['representative' => 'Y1'])];
+$fake->people[] = person(20, 'BM24201', '自治', '一郎');
+$fake->officerRecords[] = ['id' => 900, 'revision' => 1, 'group_id' => 'OR001', 'group_name' => '学生自治会', 'register_date' => '2026-04-01', 'group_key' => 'OR001', 'slots' => ledger_slots($fake, ['representative' => 'BM24201'])];
 array_pop($fake->people);
 $r = $run($a9['job_id']);
 $st = $steps($a9['job_id']);
 check(($r['status'] ?? '') === 'conflict' && $st['ledger']['error_code'] === 'LEDGER_CREATED' && count($ledgerOf('OR001')) === 1, '計画にない台帳が作られていれば追加せずに競合（ID21 は1件のまま）', ['r' => $r, 'st' => $st['ledger']['error_code']]);
 
 section('書込み対象の設定を変えたら、変更前の accept は書き込まない');
-[$rows10, $off10] = roster_input([['BM006', '部員 六郎', '代表者', '在籍'], ['BM001', '代表 一郎', '副代表者', '在籍'], ['BM002', '会計 二郎', '会計長', '在籍'], ['BM007', '平 七郎', '総務', '在籍'], ['BM005', '新代 五郎', '-', '在籍']],
-    ['representative' => 'BM006', 'deputy_representative_1' => 'BM001', 'accountant' => 'BM002', 'general_affairs_1' => 'BM007']);
-$s10 = $submit($form, $rows10, $off10, 'CA056');
+$rows10 = roster_input([['BM24006', '部員 六郎', '代表者', '在籍'], ['BM24001', '代表 一郎', '副代表者', '在籍'], ['BM24002', '会計 二郎', '会計長', '在籍'], ['BM24007', '平 七郎', '総務', '在籍'], ['BM24005', '新代 五郎', '-', '在籍']],
+    ['representative' => 'BM24006', 'deputy_representative_1' => 'BM24001', 'accountant' => 'BM24002', 'general_affairs_1' => 'BM24007']);
+$s10 = $submit($form, $rows10, 'CA056');
 $a10 = $accept($s10);
 roster_officer_target_set('CA056', $form['id'], $admin);  // 世代が進む
 $writesBefore = $fake->writes;
@@ -408,32 +417,32 @@ check(($r['status'] ?? '') === 'failed' && $steps($a10['job_id'])['roster']['err
 
 section('学籍番号の末尾に空白がある登録者（本番 ID22 にある形）');
 // 実機の kintone は末尾の半角空白を無視して照合し、ルックアップ先（ID21）にも参照元の値を空白付きでコピーする（2026-12 試作アプリで確認）
-$i = array_search('BM006', array_column($fake->people, 'student_id'), true);
-$fake->people[$i]['student_id'] = 'BM006 ';
+$i = array_search('BM24006', array_column($fake->people, 'student_id'), true);
+$fake->people[$i]['student_id'] = 'BM24006 ';
 foreach ($fake->officerRecords as &$rec) {
     if ($rec['group_id'] === 'CA056') {
-        $rec['slots']['representative_stundet_id'] = 'BM006 ';
+        $rec['slots']['representative_stundet_id'] = 'BM24006 ';
         $rec['slots']['representative_name'] = '旧姓六郎';  // コピーが古い（keep 枠で取り直す）
     }
 }
 unset($rec);
 $changesBefore = count($events('CA056', 'change'));
-$s11 = $submit($form, $rows10, $off10, 'CA056');
+$s11 = $submit($form, $rows10, 'CA056');
 $plan11 = $planFor($s11);
-$rep11 = array_column($plan11['people'], null, 'student_id')['BM006'] ?? [];
+$rep11 = array_column($plan11['people'], null, 'student_id')['BM24006'] ?? [];
 check($plan11['writable'] === true && ($rep11['operation'] ?? '') === 'reference' && $plan11['representative']['changed'] === false,
     '末尾の空白だけが違う学籍番号は同じ人として参照し、代表者の交代にしない', ['wb' => $plan11['write_blockers'], 'b' => $plan11['blockers'], 'op' => $rep11['operation'] ?? null]);
 $a11 = $accept($s11);
 $r = $run($a11['job_id']);
 $led11 = $ledgerOf('CA056')[0];
-check(($r['status'] ?? '') === 'applied' && $steps($a11['job_id'])['ledger']['status'] === 'verified' && $led11['slots']['representative_stundet_id'] === 'BM006 ',
+check(($r['status'] ?? '') === 'applied' && $steps($a11['job_id'])['ledger']['status'] === 'verified' && $led11['slots']['representative_stundet_id'] === 'BM24006 ',
     'ルックアップ先に空白付きの値がコピーされても、読戻しで確認済みになる', ['r' => $r, 'ledger' => $steps($a11['job_id'])['ledger']['error_code']]);
 check($led11['slots']['representative_name'] === '部員六郎' && count($events('CA056', 'change')) === $changesBefore, 'コピーは取り直すが、交代の履歴は増えない', ['name' => $led11['slots']['representative_name'], 'history' => $history('CA056')]);
 
 section('記録に個人情報を残さない');
 // 実機の GAIA_LO04 は送った値をメッセージに含める（2026-12 試作アプリで確認）。記録するメッセージでは値を伏せる
 $fake->inject = static fn($m, $p, $payload) => ($m === 'PUT' && (int)($payload['app'] ?? 0) === 21)
-    ? ['status' => 400, 'body' => ['code' => 'GAIA_LO04', 'message' => 'フィールド「representative_stundet_id」の値「BM001」が、ルックアップの参照先のフィールドにないか、またはアプリやフィールドの閲覧権限がありません。']]
+    ? ['status' => 400, 'body' => ['code' => 'GAIA_LO04', 'message' => 'フィールド「representative_stundet_id」の値「BM24001」が、ルックアップの参照先のフィールドにないか、またはアプリやフィールドの閲覧権限がありません。']]
     : null;
 $e = null;
 try {
@@ -442,20 +451,20 @@ try {
 }
 $fake->inject = null;
 check($e instanceof RosterKintoneError && $e->kintoneCode === 'GAIA_LO04' && roster_kintone_classify($e, true) === 'validation'
-    && !str_contains($e->getMessage(), 'BM001') && str_contains($e->getMessage(), 'representative_stundet_id'),
+    && !str_contains($e->getMessage(), 'BM24001') && str_contains($e->getMessage(), 'representative_stundet_id'),
     'ルックアップ失敗のメッセージから送った学籍番号を伏せる（フィールドコードは残し、入力エラーとして扱う）', $e?->getMessage());
 $texts = implode("\n", array_merge(
     array_map('strval', $pdo->query('SELECT CONCAT_WS(" ", step_key, error_code, error_message) FROM roster_apply_steps')->fetchAll(PDO::FETCH_COLUMN) ?: []),
     array_map('strval', $pdo->query('SELECT CONCAT_WS(" ", step_key, message, detail_json) FROM roster_apply_attempts')->fetchAll(PDO::FETCH_COLUMN) ?: [])
 ));
-$leaks = array_values(array_filter(['BM001', 'BM005', 'BM006', 'BM007', 'X1', 'Y1', '代表 一郎', '新代', '兼務 太郎', '@bene.fit.ac.jp'], static fn(string $needle): bool => str_contains($texts, $needle)));
+$leaks = array_values(array_filter(['BM24001', 'BM24005', 'BM24006', 'BM24007', 'BM24101', 'BM24201', '代表 一郎', '代表　一郎', '新代', '兼務 太郎', '兼務　太郎', '@bene.fit.ac.jp'], static fn(string $needle): bool => str_contains($texts, $needle)));
 check($leaks === [], 'ステップ・試行の記録に学籍番号・氏名・メールを含めない', $leaks);
 
 section('まとめて指定（admin）');
 // いま: CA056・CA001 は $form（2026年度）を指定済み、OR001 は外しておく（未指定）。CA099 は解散で提出対象外
 roster_officer_target_clear('OR001', $admin);
 $gen = static fn(string $code): int => (int)(roster_guard_get($pdo, $tenant, $code)['generation'] ?? -1);
-$s12 = $submit($form, $rows10, $off10, 'CA056');
+$s12 = $submit($form, $rows10, 'CA056');
 $a12 = $accept($s12);  // 役員を含む処理待ちの反映（まだ実行しない）
 $cand = roster_officer_target_candidates($pdo);
 check(array_keys($cand) === ['CA001', 'CA056', 'OR001'] && $cand['CA056']['officer_pending'] === true && $cand['CA001']['officer_pending'] === false && $cand['OR001']['form_id'] === 0,
@@ -473,7 +482,7 @@ check($res['unchanged'] === ['CA056'] && $res['skipped'] === ['CA099'] && $res['
     '同じフォーム・年度を指定済みの団体は世代を進めない', ['res' => $res, 'gen' => [$genBefore, $gen('CA056')]]);
 $r = $run($a12['job_id']);
 check(($r['status'] ?? '') === 'applied', '世代を進めないので、処理待ちの accept はそのまま反映される', $r);
-$s13 = $submit($form, $rows10, $off10, 'CA056');
+$s13 = $submit($form, $rows10, 'CA056');
 $a13 = $accept($s13);  // 切り替えで止まる側の処理待ち
 $gens = ['CA001' => $gen('CA001'), 'CA056' => $gen('CA056'), 'OR001' => $gen('OR001')];
 $res = roster_officer_target_set_many(null, $form27['id'], $admin);

@@ -140,6 +140,18 @@ final class FakeKintone
             ], $this->groups, array_keys($this->groups));
             return ['status' => 200, 'body' => ['records' => str_contains((string)$payload['query'], 'offset 0') ? $records : []]];
         }
+        if ($method === 'GET' && $path === '/k/v1/records.json' && preg_match('/group_id like "([^"]+)"/', (string)$payload['query'], $like) === 1) {
+            // 執行・議会組織への所属の判定（団体識別記号の部分一致。offset 0 で全件を返す）
+            $out = [];
+            if (preg_match('/offset (\d+)/', (string)$payload['query'], $o) !== 1 || (int)$o[1] === 0) {
+                foreach ($this->records as $r) {
+                    if (str_contains((string)$r['group_id'], $like[1])) {
+                        $out[] = $this->export($r);
+                    }
+                }
+            }
+            return ['status' => 200, 'body' => ['records' => $out]];
+        }
         if ($method === 'GET' && $path === '/k/v1/records.json') {
             preg_match('/group_id = "([^"]+)"/', (string)$payload['query'], $m);
             $out = [];

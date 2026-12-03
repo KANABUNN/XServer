@@ -84,8 +84,6 @@
     app.dirty = false;
     app.lastSavedAt = draft?.updated_at || '';
     app.errorsByKey = {};
-    app.officers = normalizeOfficers(draft?.officers);
-    app.officerTouched = {};
   }
 
   async function loadDirectory(app) {
@@ -335,7 +333,7 @@
         </div>
         ${countsHtml(latest.rows, app)}
         ${readonlyTableHtml(latest.rows)}
-        ${latest.officers ? `<h3 class="rs-section__title">${icon('shield')}役員の割り当て</h3>${officerSummaryHtml(latest.officers)}` : ''}
+        ${latest.officers ? `<h3 class="rs-section__title">${icon('shield')}役員</h3>${officerSummaryHtml(latest.officers)}` : ''}
       </section>`;
     body.querySelector('[data-rs="edit-latest"]').addEventListener('click', async (event) => {
       const button = event.currentTarget;
@@ -364,7 +362,7 @@
                 <td data-label="状態">${esc(r.membership_status)}</td>
                 <td data-label="氏名">${esc(r.name)}</td>
                 <td data-label="学籍番号" class="mono">${esc(r.student_id)}</td>
-                <td data-label="役職">${esc(roleLabel(r.role))}</td>
+                <td data-label="役職">${esc(rowRoles(r).map(roleLabel).join('・') || roleLabel('-'))}</td>
                 <td data-label="電話番号" class="mono">${esc(r.phone_number)}</td>
                 <td data-label="団体メール">${r.uses_group_email ? '使用' : '—'}</td>
                 <td data-label="HP更新">${r.is_website_editor ? '担当' : '—'}</td>
@@ -375,180 +373,94 @@
   }
 
 
-  /* ---------------- 役員枠（役員連携の対象フォームだけ） ---------------- */
+  /* ---------------- 役職のチェック（兼務は複数チェック） ---------------- */
   function officerEnabled(app) { return Boolean(app.state?.settings?.officer_sync); }
 
-  function normalizeOfficers(raw) {
-    return {
-      slots: { ...(raw?.slots && !Array.isArray(raw.slots) ? raw.slots : {}) },
-      people: Array.isArray(raw?.people) ? raw.people.map((p) => ({ ...p })) : [],
-    };
-  }
+  /** チェックの並び（画面の表示順）。部員名簿に入る役職は選択肢の順（order）で最も上のもの */
+  const ROLE_CHOICES = ['代表者', '副代表者', '会計長', '副会計長', '総務', 'マネージャー'];
 
-  function officerSlots(app) { return app.options?.officer_slots || []; }
+  function roleLimits(app) { return app.options?.role_limits || {}; }
+  function requiredRoles(app) { return officerEnabled(app) ? (app.options?.required_roles || []) : []; }
+  function exclusivePairs(app) { return app.options?.exclusive_role_pairs || []; }
 
-  /** 役員候補は同じ提出内の入部・在籍の部員全員（兼務できるよう名簿の役職では絞らない）。同じ役職の別の枠の人は除く */
-  function officerCandidates(app, slot) {
-    const active = activeStatuses(app);
-    const others = officerSlots(app)
-      .filter((s) => s.role === slot.role && s.key !== slot.key)
-      .map((s) => app.officers.slots[s.key])
-      .filter(Boolean);
-    return app.rows.filter((r) => active.includes(r.membership_status)
-      && String(r.student_id || '').trim() !== ''
-      && !others.includes(r.student_id));
-  }
-
-  /** 枠が1つの役職で、名簿のその役職の部員が1人だけなら初期候補にする（複数枠は明示的に割り当てる） */
-  function applySingleOfficerDefaults(app) {
-    const slots = officerSlots(app);
-    const active = activeStatuses(app);
-    slots.forEach((slot) => {
-      const capacity = slots.filter((s) => s.role === slot.role).length;
-      if (capacity !== 1 || app.officers.slots[slot.key] || app.officerTouched[slot.key]) return;
-      const candidates = app.rows.filter((r) => r.role === slot.role && active.includes(r.membership_status) && String(r.student_id || '').trim() !== '');
-      if (candidates.length === 1) app.officers.slots[slot.key] = candidates[0].student_id;
+  function primaryRole(roles) {
+    let best = '-';
+    (roles || []).forEach((role) => {
+      const order = roleDefsFrom().find((d) => d.value === role)?.order ?? 100;
+      const bestOrder = roleDefsFrom().find((d) => d.value === best)?.order ?? 100;
+      if (order < bestOrder) best = role;
     });
+    return best;
   }
 
-  function heldSlots(app, studentId) {
-    return officerSlots(app).filter((s) => app.officers.slots[s.key] === studentId);
+  function rowRoles(row) {
+    if (Array.isArray(row.roles)) return row.roles;
+    return row.role && row.role !== '-' ? [row.role] : [];
   }
 
-  function heldRoles(app, studentId) {
-    return [...new Set(heldSlots(app, studentId).map((s) => s.role))];
-  }
-
-  function reflectRowRole(app, row) {
-    const tr = app.host.querySelector(`tr[data-key="${CSS.escape(row.key)}"]`);
-    if (!tr) return;
-    const select = tr.querySelector('[data-f="role"]');
-    if (select) select.value = row.role;
-    const phone = tr.querySelector('[data-f="phone_number"]');
-    if (phone) phone.placeholder = phoneRequired(app, row) ? '必須' : '任意';
-  }
-
-  /** 名簿の役職（ID20 は単一選択）を、実際に担当する役職のどれかにそろえる。マネージャーは名簿側の役職なのでそのまま */
-  function syncPrimaryRoles(app) {
+  /** 在籍・入部の部員のうち、役職ごとにチェックしている行のキー */
+  function roleHolders(app) {
+    const active = activeStatuses(app);
+    const holders = {};
     app.rows.forEach((row) => {
-      const held = heldRoles(app, row.student_id);
-      if (!row.student_id || !held.length || held.includes(row.role) || row.role === 'マネージャー') return;
-      row.role = held[0];
-      reflectRowRole(app, row);
+      if (!active.includes(row.membership_status)) return;
+      rowRoles(row).forEach((role) => { (holders[role] = holders[role] || []).push(row.key); });
     });
+    return holders;
   }
 
-  function renameOfficerPerson(app, before, after) {
-    if (!before || before === after) return;
-    Object.keys(app.officers.slots).forEach((key) => { if (app.officers.slots[key] === before) app.officers.slots[key] = after; });
-    app.officers.people.forEach((p) => { if (p.student_id === before) p.student_id = after; });
-  }
-
-  function clearOfficerPerson(app, studentId) {
-    if (!studentId) return;
-    Object.keys(app.officers.slots).forEach((key) => { if (app.officers.slots[key] === studentId) app.officers.slots[key] = ''; });
-  }
-
-  function officerPerson(app, studentId) {
-    return app.officers.people.find((p) => p.student_id === studentId) || null;
-  }
-
-  function ensureOfficerPerson(app, studentId) {
-    let person = officerPerson(app, studentId);
-    if (!person) {
-      person = { student_id: studentId, family_name: '', personal_name: '', mail: '', depend: '', type: '', org_depend_state: '' };
-      app.officers.people.push(person);
+  /** この行でこの役職をチェックできない理由（できるなら空） */
+  function roleBlockReason(app, row, role, holders) {
+    if (rowRoles(row).includes(role)) return '';
+    const pair = exclusivePairs(app).find((p) => p.includes(role));
+    const partner = pair ? pair.find((r) => r !== role) : null;
+    if (partner && rowRoles(row).includes(partner)) return `${roleLabel(pair[0])}と${roleLabel(pair[1])}は兼務できません`;
+    const limit = roleLimits(app)[role];
+    if (limit && activeStatuses(app).includes(row.membership_status) && (holders[role] || []).length >= limit) {
+      return `${roleLabel(role)}は${limit}人までです`;
     }
-    return person;
+    return '';
   }
 
-  function officerPersonHtml(app, studentId) {
-    const row = app.rows.find((r) => r.student_id === studentId);
-    const person = ensureOfficerPerson(app, studentId);
-    const slots = heldSlots(app, studentId);
-    const roles = heldRoles(app, studentId);
-    const concurrent = roles.length > 1;
-    const primaryRoles = row?.role === 'マネージャー' ? [...roles, 'マネージャー'] : roles;
-    const selectOptions = (options, value) => `<option value="">選択</option>${options.map((o) => `<option${o === value ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
-    return `
-      <div class="rs-officer-person" data-person="${esc(studentId)}">
-        <div class="rs-officer-person__head">
-          <strong>${esc(row?.name || studentId)}</strong> <span class="mono text-subtle">${esc(studentId)}</span>
-          <span class="chip">${esc(slots.map((s) => s.label).join('・'))}${concurrent ? '（兼務）' : ''}</span>
-        </div>
-        <div class="form-grid rs-officer-person__fields">
-          <label class="field"><span class="field__label">姓<span class="req">必須</span></span><input type="text" data-person-field="family_name" maxlength="50" value="${esc(person.family_name || '')}" autocomplete="off"></label>
-          <label class="field"><span class="field__label">名<span class="req">必須</span></span><input type="text" data-person-field="personal_name" maxlength="50" value="${esc(person.personal_name || '')}" autocomplete="off"></label>
-          <label class="field"><span class="field__label">本人の大学メールアドレス<span class="req">必須</span></span><input type="email" data-person-field="mail" maxlength="200" value="${esc(person.mail || '')}" autocomplete="off" inputmode="email"></label>
-          <label class="field"><span class="field__label">所属（学科等）<span class="req">必須</span></span><select data-person-field="depend">${selectOptions(app.options?.depend_options || [], person.depend)}</select></label>
-          <label class="field"><span class="field__label">学生区分<span class="req">必須</span></span><select data-person-field="type">${selectOptions(app.options?.student_types || [], person.type)}</select></label>
-          <label class="field"><span class="field__label">執行・議会組織への所属<span class="req">必須</span></span><select data-person-field="org_depend_state">${selectOptions(app.options?.org_depend_states || [], person.org_depend_state)}</select></label>
-          ${concurrent ? `<label class="field"><span class="field__label">名簿に載せる役職（主役職）</span><select data-person-primary>${primaryRoles.map((r) => `<option value="${esc(r)}"${r === row?.role ? ' selected' : ''}>${esc(roleLabel(r))}</option>`).join('')}</select></label>` : ''}
-        </div>
-      </div>`;
+  function rolesCellHtml(app, row, index, holders) {
+    return `<div class="rs-roles" role="group" aria-label="${index + 1}行目の役職">${ROLE_CHOICES.map((role) => {
+      const checked = rowRoles(row).includes(role);
+      const reason = roleBlockReason(app, row, role, holders);
+      return `<label class="check rs-role${reason ? ' is-disabled' : ''}"${reason ? ` title="${esc(reason)}"` : ''}><input type="checkbox" data-role="${esc(role)}"${checked ? ' checked' : ''}${reason ? ' disabled' : ''}><span>${esc(roleLabel(role))}</span></label>`;
+    }).join('')}</div>`;
   }
 
-  function renderOfficers(app) {
-    const node = app.host.querySelector('[data-rs="officers"]');
-    if (!node || !officerEnabled(app)) return;
-    applySingleOfficerDefaults(app);
-    const slots = officerSlots(app);
-    const assigned = [...new Set(slots.map((s) => app.officers.slots[s.key]).filter(Boolean))];
-    const minimum = Number(app.options?.officer_min_active_members || 0);
-    const activeCount = new Set(app.rows.filter((r) => activeStatuses(app).includes(r.membership_status) && r.student_id).map((r) => r.student_id)).size;
-    node.innerHTML = `
-      <h3 class="rs-section__title">${icon('shield')}役員の割り当て</h3>
-      <p class="small-note">提出時点で実際に就任している役員を、入部・在籍の部員から選びます。代表者・副代表者1・会計長は必須です。異なる役職を兼務する場合は、同じ人を選べます。担当者がいない枠は「空席」のままにしてください。${minimum ? `入部・在籍の部員は${minimum}人以上必要です（現在${activeCount}人）。` : ''}</p>
-      <div class="rs-officer-grid">
-        ${slots.map((slot) => {
-    const current = app.officers.slots[slot.key] || '';
-    const candidates = officerCandidates(app, slot);
-    const known = candidates.some((r) => r.student_id === current);
-    const currentRow = app.rows.find((r) => r.student_id === current);
-    return `
-          <label class="field">
-            <span class="field__label">${esc(slot.label)}${slot.required ? '<span class="req">必須</span>' : ''}</span>
-            <select data-slot="${esc(slot.key)}">
-              <option value="">${slot.required ? '選択してください' : '空席'}</option>
-              ${candidates.map((r) => `<option value="${esc(r.student_id)}"${r.student_id === current ? ' selected' : ''}>${esc(r.name || r.student_id)}（${esc(r.student_id)}）</option>`).join('')}
-              ${current && !known ? `<option value="${esc(current)}" selected>${esc(currentRow?.name || current)}（状態を確認してください）</option>` : ''}
-            </select>
-          </label>`;
-  }).join('')}
-      </div>
-      ${assigned.length ? `
-        <div class="rs-officer-people">
-          <p class="small-note">大学の登録者情報との照合と新規登録に使います。兼務する人の入力は1人分です。登録済みかどうかは総合管理事務局が確認します。</p>
-          ${assigned.map((sid) => officerPersonHtml(app, sid)).join('')}
-        </div>` : ''}`;
-  }
-
-  function bindOfficers(app) {
-    const node = app.host.querySelector('[data-rs="officers"]');
-    if (!node) return;
-    node.addEventListener('change', (event) => {
-      const target = event.target;
-      if (target.dataset.slot) {
-        app.officers.slots[target.dataset.slot] = target.value;
-        app.officerTouched[target.dataset.slot] = true;
-        syncPrimaryRoles(app);
-        renderOfficers(app);
-        markDirty(app);
-        return;
-      }
-      if (target.hasAttribute('data-person-primary')) {
-        const row = app.rows.find((r) => r.student_id === target.closest('[data-person]').dataset.person);
-        if (row) { row.role = target.value; reflectRowRole(app, row); markDirty(app); }
-      }
+  /** 役職ごとの人数（上限・必須）の表示 */
+  function roleStatusHtml(app) {
+    const holders = roleHolders(app);
+    const limits = roleLimits(app);
+    const required = requiredRoles(app);
+    const items = ROLE_CHOICES.filter((role) => limits[role] || required.includes(role)).map((role) => {
+      const count = (holders[role] || []).length;
+      const limit = limits[role];
+      const missing = required.includes(role) && count === 0;
+      const over = limit && count > limit;
+      return `<span class="rs-role-count${missing || over ? ' is-warn' : count ? ' is-ok' : ''}">${esc(roleLabel(role))} <strong>${count}</strong>${limit ? `/${limit}` : ''}${required.includes(role) ? '<small>必須</small>' : ''}</span>`;
     });
-    const onPersonField = (event) => {
-      const field = event.target.dataset.personField;
-      if (!field) return;
-      const person = officerPerson(app, event.target.closest('[data-person]').dataset.person);
-      if (person) { person[field] = event.target.value; markDirty(app); }
-    };
-    node.addEventListener('input', onPersonField);
-    node.addEventListener('change', onPersonField);
+    return items.length ? `<div class="rs-role-status" aria-live="polite"><span class="text-subtle text-sm">役職（在籍・入部）</span>${items.join('')}</div>` : '';
+  }
+
+  /** チェックの可否と人数の表示を、行を描き直さずに更新する（入力中のフォーカスを保つ） */
+  function refreshRoleState(app) {
+    const holders = roleHolders(app);
+    app.host.querySelectorAll('tr[data-key]').forEach((tr) => {
+      const row = app.rows.find((r) => r.key === tr.dataset.key);
+      if (!row) return;
+      tr.querySelectorAll('input[data-role]').forEach((input) => {
+        const reason = roleBlockReason(app, row, input.dataset.role, holders);
+        input.disabled = Boolean(reason);
+        const label = input.closest('.rs-role');
+        label.classList.toggle('is-disabled', Boolean(reason));
+        if (reason) label.title = reason; else label.removeAttribute('title');
+      });
+    });
+    const node = app.host.querySelector('[data-rs="role-status"]');
+    if (node) node.innerHTML = roleStatusHtml(app);
   }
 
   function officerSummaryHtml(items) {
@@ -556,9 +468,9 @@
     return `
       <div class="table-wrap rs-table-wrap">
         <table class="table table--compact rs-officer-table">
-          <thead><tr><th>役員枠</th><th>部員</th><th>学籍番号</th><th>兼務</th></tr></thead>
+          <thead><tr><th>役員</th><th>部員</th><th>学籍番号</th><th>兼務</th></tr></thead>
           <tbody>${items.map((o) => `
-            <tr><td>${esc(o.label)}${o.required ? ' <span class="req">必須</span>' : ''}</td><td>${o.student_id ? esc(o.name) : '<span class="text-subtle">空席</span>'}</td><td class="mono">${esc(o.student_id)}</td><td>${(o.concurrent || []).length ? esc(o.concurrent.join('・')) : '—'}</td></tr>`).join('')}
+            <tr><td>${esc(o.label)}${o.required ? ' <span class="req">必須</span>' : ''}</td><td>${o.student_id ? esc(o.name) : '<span class="text-subtle">なし</span>'}</td><td class="mono">${esc(o.student_id)}</td><td>${(o.concurrent || []).length ? esc(o.concurrent.join('・')) : '—'}</td></tr>`).join('')}
           </tbody>
         </table>
       </div>`;
@@ -624,18 +536,21 @@
           ? `${icon('cloud', 'ico--sm')}既存の部員名簿（${esc(base.fetched_at)} 取得・${esc(base.row_count)}名）をもとに編集しています。登録済みの部員は削除できません。卒部・退部した部員は「状態」を変更してください。`
           : `${icon('info', 'ico--sm')}既存の部員名簿は取得していません。登録済みの部員がいる場合は、先に「既存の部員名簿から部員一覧を取得」を押すと二重登録を防げます。`}
           電話番号の必須：${esc(phoneRule)}。</p>
+        <p class="small-note">${icon('pen', 'ico--sm')}氏名は姓と名に分けて入力してください。役職は担当するものにチェックを入れます（兼務は複数チェック）。${officerEnabled(app)
+          ? `役職にチェックを入れた在籍・入部の部員が役員として登録されます。部長・主将、副部長・副主将、会計長は必須です。役員の所属・大学のメールアドレスは学籍番号から登録するため、入力は不要です。${Number(app.options?.officer_min_active_members || 0) ? `入部・在籍の部員は${Number(app.options.officer_min_active_members)}人以上必要です。` : ''}`
+          : ''}</p>
+        <div data-rs="role-status">${roleStatusHtml(app)}</div>
         <div class="table-wrap rs-table-wrap">
           <table class="table table--compact rs-table" data-rs="table">
             <thead><tr>
-              <th class="rs-col-no">No.</th><th>状態<span class="req">必須</span></th><th>氏名<span class="req">必須</span></th><th>学籍番号<span class="req">必須</span></th>
-              <th>役職<span class="req">必須</span></th><th>電話番号</th><th class="rs-col-check">団体メール<br>使用者</th><th class="rs-col-check">HP更新<br>担当者</th><th class="rs-col-op"><span class="sr-only">操作</span></th>
+              <th class="rs-col-no">No.</th><th>状態<span class="req">必須</span></th><th>姓<span class="req">必須</span></th><th>名<span class="req">必須</span></th><th>学籍番号<span class="req">必須</span></th>
+              <th>役職</th><th>電話番号</th><th class="rs-col-check">団体メール<br>使用者</th><th class="rs-col-check">HP更新<br>担当者</th><th class="rs-col-op"><span class="sr-only">操作</span></th>
             </tr></thead>
             <tbody data-rs="tbody"></tbody>
           </table>
         </div>
         <div data-rs="empty" class="empty"${app.rows.length ? ' hidden' : ''}><span class="empty__icon">${icon('users')}</span><span>部員がまだいません。「部員を追加」または「既存の部員名簿から部員一覧を取得」から始めてください。</span></div>
         <div class="rs-add-row"><button type="button" class="btn" data-rs="add-row">${icon('plus')}部員を追加</button></div>
-        ${officerEnabled(app) ? '<div class="rs-officers" data-rs="officers"></div>' : ''}
         <div class="fp-submit rs-submit">
           <div class="fp-submit__status"><span class="fp-saved" data-rs="save-status">${saveStatusText(app)}</span></div>
           <div class="fp-submit__actions">
@@ -646,7 +561,6 @@
       </section>`;
     renderRows(app);
     bindEditor(app, body);
-    bindOfficers(app);
   }
 
   function saveStatusText(app) {
@@ -661,7 +575,7 @@
     if (node) node.innerHTML = saveStatusText(app);
   }
 
-  function rowHtml(app, row, index) {
+  function rowHtml(app, row, index, holders) {
     const statuses = app.options?.statuses || ['入部', '在籍', '卒部', '退部'];
     const errors = app.errorsByKey[row.key] || {};
     const fromKintone = Boolean(row.kintone_row_id);
@@ -674,27 +588,27 @@
         <td data-label="状態"><select data-f="membership_status"${invalid('membership_status')} aria-label="${index + 1}行目の状態">
           <option value="">選択</option>${statuses.map((s) => `<option${s === row.membership_status ? ' selected' : ''}>${esc(s)}</option>`).join('')}
         </select></td>
-        <td data-label="氏名"><input type="text" data-f="name" value="${esc(row.name)}" maxlength="100"${invalid('name')} aria-label="${index + 1}行目の氏名" autocomplete="off"></td>
+        <td data-label="姓"><input type="text" data-f="family_name" value="${esc(row.family_name)}" maxlength="50"${invalid('family_name')} aria-label="${index + 1}行目の姓" autocomplete="off"></td>
+        <td data-label="名"><input type="text" data-f="personal_name" value="${esc(row.personal_name)}" maxlength="50"${invalid('personal_name')} aria-label="${index + 1}行目の名" autocomplete="off"></td>
         <td data-label="学籍番号"><input type="text" data-f="student_id" value="${esc(row.student_id)}" maxlength="32" class="mono"${invalid('student_id')} aria-label="${index + 1}行目の学籍番号" inputmode="text" autocomplete="off" spellcheck="false"></td>
-        <td data-label="役職"><select data-f="role"${invalid('role')} aria-label="${index + 1}行目の役職">
-          ${roleDefsFrom().map((d) => `<option value="${esc(d.value)}"${d.value === (row.role || '-') ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}
-        </select></td>
+        <td data-label="役職" class="rs-col-roles${errors.roles ? ' is-invalid' : ''}">${rolesCellHtml(app, row, index, holders)}</td>
         <td data-label="電話番号"><input type="tel" data-f="phone_number" value="${esc(row.phone_number)}" maxlength="20" class="mono"${invalid('phone_number')} placeholder="${required ? '必須' : '任意'}" aria-label="${index + 1}行目の電話番号" autocomplete="off"></td>
         <td data-label="団体メール使用者" class="rs-col-check"><label class="check"><input type="checkbox" data-f="uses_group_email"${row.uses_group_email ? ' checked' : ''}><span class="rs-check-label">使用</span></label></td>
         <td data-label="HP更新担当者" class="rs-col-check"><label class="check"><input type="checkbox" data-f="is_website_editor"${row.is_website_editor ? ' checked' : ''}><span class="rs-check-label">担当</span></label></td>
         <td class="rs-col-op">${fromKintone ? '' : `<button type="button" class="btn btn--ghost btn--icon btn--sm" data-rs="remove" aria-label="${index + 1}行目を削除" title="この行を削除">${icon('trash')}</button>`}</td>
       </tr>
-      ${errorText ? `<tr class="rs-row-error" data-error-for="${esc(row.key)}"><td colspan="9">${icon('alert-circle', 'ico--sm')}${esc(errorText)}</td></tr>` : ''}`;
+      ${errorText ? `<tr class="rs-row-error" data-error-for="${esc(row.key)}"><td colspan="10">${icon('alert-circle', 'ico--sm')}${esc(errorText)}</td></tr>` : ''}`;
   }
 
   function renderRows(app) {
     const tbody = app.host.querySelector('[data-rs="tbody"]');
     if (!tbody) return;
-    tbody.innerHTML = app.rows.map((row, i) => rowHtml(app, row, i)).join('');
+    const holders = roleHolders(app);
+    tbody.innerHTML = app.rows.map((row, i) => rowHtml(app, row, i, holders)).join('');
     const empty = app.host.querySelector('[data-rs="empty"]');
     if (empty) empty.hidden = app.rows.length > 0;
     refreshCounts(app);
-    renderOfficers(app);
+    refreshRoleState(app);
   }
 
   function refreshCounts(app) {
@@ -716,7 +630,7 @@
     app.saving = true;
     updateSaveStatus(app);
     try {
-      const result = await call(app, 'save_draft', { rows: app.rows, officers: app.officers, draft_version: app.draftVersion });
+      const result = await call(app, 'save_draft', { rows: app.rows, draft_version: app.draftVersion });
       if (!result.ok) { handleApiFailure(app, result, '下書きを保存できませんでした'); return false; }
       app.draftVersion = result.draft_version;
       app.lastSavedAt = result.saved_at || '';
@@ -742,18 +656,34 @@
       if (!field || !tr) return;
       const row = app.rows.find((r) => r.key === tr.dataset.key);
       if (!row) return;
-      const previousStudentId = row.student_id;
       row[field] = target.type === 'checkbox' ? target.checked : target.value;
-      if (field === 'student_id') renameOfficerPerson(app, previousStudentId, row.student_id);
-      if (['student_id', 'name', 'role', 'membership_status'].includes(field)) renderOfficers(app);
       if (target.getAttribute('aria-invalid') === 'true') target.removeAttribute('aria-invalid');
-      if (field === 'membership_status' || field === 'role') {
+      if (field === 'membership_status') {
         const phone = tr.querySelector('[data-f="phone_number"]');
         if (phone) phone.placeholder = phoneRequired(app, row) ? '必須' : '任意';
         refreshCounts(app);
+        refreshRoleState(app);
       }
       markDirty(app);
     };
+    const onRole = (event) => {
+      const target = event.target;
+      const role = target?.dataset?.role;
+      const tr = target?.closest('tr[data-key]');
+      if (!role || !tr || event.type !== 'change') return;
+      const row = app.rows.find((r) => r.key === tr.dataset.key);
+      if (!row) return;
+      const roles = rowRoles(row).filter((r) => r !== role);
+      if (target.checked) roles.push(role);
+      row.roles = ROLE_CHOICES.filter((r) => roles.includes(r));
+      row.role = primaryRole(row.roles);
+      target.closest('.rs-col-roles')?.classList.remove('is-invalid');
+      const phone = tr.querySelector('[data-f="phone_number"]');
+      if (phone) phone.placeholder = phoneRequired(app, row) ? '必須' : '任意';
+      refreshRoleState(app);
+      markDirty(app);
+    };
+    tbody.addEventListener('change', onRole);
     tbody.addEventListener('input', onField);
     tbody.addEventListener('change', onField);
     tbody.addEventListener('click', async (event) => {
@@ -762,12 +692,12 @@
       const tr = button.closest('tr[data-key]');
       const row = app.rows.find((r) => r.key === tr?.dataset.key);
       if (!row) return;
-      if (row.name || row.student_id) {
-        const ok = await UI.confirm({ title: 'この行を削除しますか？', message: `${row.name || '（氏名未入力）'} ${row.student_id || ''}`, okText: '削除する', tone: 'danger' });
+      const name = [row.family_name, row.personal_name].filter(Boolean).join(' ');
+      if (name || row.student_id) {
+        const ok = await UI.confirm({ title: 'この行を削除しますか？', message: `${name || '（氏名未入力）'} ${row.student_id || ''}`, okText: '削除する', tone: 'danger' });
         if (!ok) return;
       }
       app.rows = app.rows.filter((r) => r !== row);
-      clearOfficerPerson(app, row.student_id);
       delete app.errorsByKey[row.key];
       renderRows(app);
       markDirty(app);
@@ -776,11 +706,11 @@
     body.querySelector('[data-rs="add-row"]').addEventListener('click', () => {
       const max = Number(app.state.settings?.max_rows || 500);
       if (app.rows.length >= max) { toast(`名簿は${max}行までです。`, { type: 'warning' }); return; }
-      const row = { key: newKey(), kintone_row_id: null, membership_status: '入部', name: '', student_id: '', role: '-', phone_number: '', uses_group_email: false, is_website_editor: false };
+      const row = { key: newKey(), kintone_row_id: null, membership_status: '入部', family_name: '', personal_name: '', name: '', student_id: '', roles: [], role: '-', phone_number: '', uses_group_email: false, is_website_editor: false };
       app.rows.push(row);
       renderRows(app);
       markDirty(app);
-      const input = app.host.querySelector(`tr[data-key="${CSS.escape(row.key)}"] [data-f="name"]`);
+      const input = app.host.querySelector(`tr[data-key="${CSS.escape(row.key)}"] [data-f="family_name"]`);
       input?.focus();
       input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
@@ -791,7 +721,7 @@
       app.rows = app.rows.map((r, i) => [r, i]).sort((a, b) => {
         const aa = active.includes(a[0].membership_status) ? 0 : 1;
         const bb = active.includes(b[0].membership_status) ? 0 : 1;
-        return aa - bb || order(a[0].role || '-') - order(b[0].role || '-') || a[1] - b[1];
+        return aa - bb || order(primaryRole(rowRoles(a[0]))) - order(primaryRole(rowRoles(b[0]))) || a[1] - b[1];
       }).map((pair) => pair[0]);
       renderRows(app);
       markDirty(app);
@@ -835,7 +765,7 @@
     button.disabled = true;
     try {
       if (app.dirty && !(await saveDraft(app))) return;
-      const result = await call(app, 'preview', { rows: app.rows, officers: app.officers });
+      const result = await call(app, 'preview', { rows: app.rows });
       if (!result.ok) { handleApiFailure(app, result, '確認できませんでした'); return; }
       app.errorsByKey = {};
       (result.validation?.errors || []).forEach((e) => {
@@ -895,7 +825,7 @@
             </table>
           </div>` : '<p class="small-note">既存の部員名簿から変更はありません。</p>'}
         ${p.diff?.kept?.length ? `<details><summary>提出に含まれない登録済みの部員（${p.diff.kept.length}名・名簿にはそのまま残ります）</summary><ul class="rs-msg-list">${p.diff.kept.map((k) => `<li>${esc(k.name)} <span class="mono">${esc(k.student_id)}</span> ${esc(k.status || '')}</li>`).join('')}</ul></details>` : ''}
-        ${p.officers ? `<div class="stack stack--sm"><h3 class="rs-section__title">${icon('shield')}役員の割り当て</h3>${officerSummaryHtml(p.officers)}<p class="small-note">役員の情報は、総合管理事務局が確認します。</p></div>` : ''}
+        ${p.officers ? `<div class="stack stack--sm"><h3 class="rs-section__title">${icon('shield')}役員</h3>${officerSummaryHtml(p.officers)}<p class="small-note">役職にチェックを入れた在籍・入部の部員です。同じ役職が複数いるときは、名簿の上から順に1・2・3となります。</p></div>` : ''}
         <label class="field rs-submitter">
           <span class="field__label">提出者の氏名<span class="req">必須</span></span>
           <input type="text" name="submitter_name" maxlength="100" autocomplete="name" placeholder="例：福岡 太郎（部長）">
@@ -927,7 +857,7 @@
     button.classList.add('is-loading');
     button.disabled = true;
     try {
-      const result = await call(app, 'submit', { rows: app.rows, officers: app.officers, draft_version: app.draftVersion, submitter_name: submitterName });
+      const result = await call(app, 'submit', { rows: app.rows, draft_version: app.draftVersion, submitter_name: submitterName });
       if (!result.ok) {
         if (result.reason === 'validation') {
           app.view = 'edit';

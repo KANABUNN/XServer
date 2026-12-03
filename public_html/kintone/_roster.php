@@ -63,7 +63,7 @@ function kt_roster_rows_table(array $rows): string
             . '<td>' . kintone_h((string)$r['membership_status']) . '</td>'
             . '<td class="allow-select">' . kintone_h((string)$r['name']) . '</td>'
             . '<td class="mono allow-select">' . kintone_h((string)$r['student_id']) . '</td>'
-            . '<td>' . kintone_h(roster_role_label((string)$r['role'])) . '</td>'
+            . '<td>' . kintone_h(roster_role_label((string)$r['role'])) . kt_roster_concurrent_roles($r) . '</td>'
             . '<td class="mono allow-select">' . kintone_h((string)$r['phone_number']) . '</td>'
             . '<td>' . kt_roster_bool_cell((bool)$r['uses_group_email'], '使用') . '</td>'
             . '<td>' . kt_roster_bool_cell((bool)$r['is_website_editor'], '担当') . '</td>'
@@ -85,6 +85,13 @@ function kt_roster_kind_badge(string $kind): string
 }
 
 /** kintone 現在値との差分表 */
+/** 役職のチェックが複数（兼務）なら、名簿に入る役職以外を添える */
+function kt_roster_concurrent_roles(array $row): string
+{
+    $others = array_values(array_filter(array_map('strval', (array)($row['roles'] ?? [])), static fn(string $r): bool => $r !== (string)($row['role'] ?? '')));
+    return $others === [] ? '' : '<span class="cell-sub">兼務：' . kintone_h(implode('・', array_map('roster_role_label', $others))) . '</span>';
+}
+
 function kt_roster_diff_table(array $diff, bool $showUnchanged = false): string
 {
     $entries = array_values(array_filter($diff['entries'], static fn(array $e): bool => $showUnchanged || $e['kind'] !== 'unchanged'));
@@ -219,7 +226,7 @@ function kt_roster_officer_plan_html(array $plan, bool $canSeePersonal): string
             $notes = '';
             if ($canSeePersonal) {
                 foreach ($p['differences'] as $d) {
-                    $notes .= '<div>' . kintone_h($d['label']) . '：<span class="text-subtle">' . kintone_h($d['kintone']) . '</span> ／ 申告・名簿 <strong>' . kintone_h($d['submitted']) . '</strong></div>';
+                    $notes .= '<div>' . kintone_h($d['label']) . '：<span class="text-subtle">' . kintone_h($d['kintone']) . '</span> ／ 名簿 <strong>' . kintone_h($d['submitted']) . '</strong></div>';
                 }
             } elseif ($p['differences'] !== []) {
                 $notes .= '<div>相違あり（' . count($p['differences']) . '項目）</div>';
@@ -232,6 +239,13 @@ function kt_roster_officer_plan_html(array $plan, bool $canSeePersonal): string
             }
             $k = $p['kintone'];
             $kintoneCell = '<span class="text-subtle">未登録</span>';
+            $d = is_array($p['declared'] ?? null) ? $p['declared'] : null;
+            if ($p['operation'] === 'create' && $d !== null) {
+                // 新規登録する内容。所属・学生区分・メールは学籍番号から、執行・議会組織への所属は部員名簿から決めた値
+                $kintoneCell = $canSeePersonal
+                    ? '<span class="cell-main">未登録 → 新規登録</span><span class="cell-sub allow-select">' . kintone_h($d['family_name'] . ' ' . $d['personal_name']) . ' ・ ' . kintone_h($d['mail']) . ' ・ ' . kintone_h($d['depend']) . ' ・ ' . kintone_h($d['type']) . ' ・ 執行・議会組織 ' . kintone_h($d['org_depend_state'] !== '' ? $d['org_depend_state'] : '—') . '</span>'
+                    : '未登録 → 新規登録';
+            }
             if (is_array($k)) {
                 $kintoneCell = $canSeePersonal
                     ? '<span class="cell-main allow-select">' . kintone_h($k['name']) . '</span><span class="cell-sub allow-select">' . kintone_h($k['mail']) . ' ・ ' . kintone_h($k['depend']) . ' ・ ' . kintone_h($k['type']) . ' ・ 執行・議会組織 ' . kintone_h($k['org_depend_state'] !== '' ? $k['org_depend_state'] : '—') . '</span>'

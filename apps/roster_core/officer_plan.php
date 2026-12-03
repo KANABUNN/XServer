@@ -105,6 +105,28 @@ function roster_officer_composition_changed(array $officers, array $current): bo
     return $sets[0] !== $sets[1];
 }
 
+/**
+ * 執行・議会組織への所属（ID22 org_depend_state）を決める。団体には入力させず、
+ * 設定の記号（既定 EA）で始まる団体の部員名簿（ID20）に入部・在籍で載っている人を「有」、それ以外を「無」とする。
+ * 提出した団体自身がその記号で始まるなら、役員は全員「有」。旧形式の提出で団体が申告した値は変えない。
+ */
+function roster_officer_fill_org_depend(array $officers, string $groupCode): array
+{
+    $pending = array_filter($officers['people'] ?? [], static fn(array $p): bool => (string)($p['org_depend_state'] ?? '') === '');
+    if ($pending === []) {
+        return $officers;
+    }
+    $prefix = strtoupper((string)roster_config('officers.org_depend_group_prefix', 'EA'));
+    $members = $prefix !== '' && str_starts_with(strtoupper($groupCode), $prefix) ? null : roster_kintone_group_member_ids($prefix);
+    foreach ($officers['people'] as &$person) {
+        if ((string)($person['org_depend_state'] ?? '') === '') {
+            $person['org_depend_state'] = $members === null || isset($members[(string)$person['student_id']]) ? '有' : '無';
+        }
+    }
+    unset($person);
+    return $officers;
+}
+
 /** 人物ごとの照合結果（既存参照 / 新規登録 / 情報不足 / 競合）を決める。既存の登録者は書き換えない。 */
 function roster_officer_classify_people(array $officers, array $rowsBySid, array &$blockers, array &$warnings): array
 {
@@ -181,29 +203,16 @@ function roster_officer_classify_people(array $officers, array $rowsBySid, array
             $kintoneName = roster_officer_compact_name($person['name']);
             if ($kintoneName !== roster_officer_compact_name($rosterName) || $kintoneName !== roster_officer_compact_name($declaredName)) {
                 $entry['differences'][] = ['label' => '氏名', 'kintone' => $person['name'], 'submitted' => $rosterName];
-                $conflict('名簿・申告の氏名と登録者の氏名が一致しません。', '氏名が登録者と一致しないため、役員反映を保留します。');
+                $conflict('名簿の氏名と登録者の氏名が一致しません。', '氏名が登録者と一致しないため、役員反映を保留します。');
                 $hasConflict = true;
             }
             if ($mailTaken) {
-                $conflict('申告のメールアドレスは別の学籍番号の登録者が使っています。', 'メールアドレスが別の学籍番号の登録者と重複しているため、役員反映を保留します。');
+                $conflict('学籍番号から決めた大学メールアドレスは、別の学籍番号の登録者が使っています。', 'メールアドレスが別の学籍番号の登録者と重複しているため、役員反映を保留します。');
                 $hasConflict = true;
             }
+            // 既存の登録者は書き換えない（参照するだけ）。所属・メールなどは学籍番号から求めた値のため、登録者の内容とは比べない
             if (!$hasConflict) {
                 $entry['operation'] = 'reference';
-            }
-            if ($input !== null) {
-                $compare = ['family_name' => '姓', 'personal_name' => '名', 'mail' => 'メールアドレス', 'depend' => '所属', 'type' => '学生区分', 'org_depend_state' => '執行・議会組織への所属'];
-                $differs = false;
-                foreach ($compare as $field => $label) {
-                    $submitted = (string)$input[$field];
-                    if ($field === 'mail' ? mb_strtolower($submitted, 'UTF-8') !== mb_strtolower((string)$person[$field], 'UTF-8') : $submitted !== (string)$person[$field]) {
-                        $entry['differences'][] = ['label' => $label, 'kintone' => (string)$person[$field], 'submitted' => $submitted];
-                        $differs = true;
-                    }
-                }
-                if ($differs) {
-                    $entry['notes'][] = '申告と登録者の内容が異なります。連携では更新しないため、訂正が必要なら登録者アプリで行い、再度比較してください。';
-                }
             }
         } else {
             $missing = roster_officer_missing_fields($input);
@@ -212,7 +221,7 @@ function roster_officer_classify_people(array $officers, array $rowsBySid, array
                 $entry['missing'] = $missing;
                 $blockers[] = $stepKey . '：登録者に見当たらず、新規登録に必要な情報が不足しています。';
             } elseif ($mailTaken) {
-                $conflict('申告のメールアドレスは別の学籍番号の登録者が使っています。', 'メールアドレスが別の学籍番号の登録者と重複しているため、役員反映を保留します。');
+                $conflict('学籍番号から決めた大学メールアドレスは、別の学籍番号の登録者が使っています。', 'メールアドレスが別の学籍番号の登録者と重複しているため、役員反映を保留します。');
             } else {
                 $entry['operation'] = 'create';
                 $domain = substr(strrchr((string)$input['mail'], '@') ?: '', 1);
@@ -252,6 +261,7 @@ function roster_officer_build_plan(array $case, array $revision): ?array
     try {
         $group = roster_kintone_find_group_master($groupCode);
         $ledger = roster_kintone_find_officer_records($groupCode);
+        $officers = roster_officer_fill_org_depend($officers, $groupCode);
         $people = roster_officer_classify_people($officers, $rowsBySid, $blockers, $warnings);
         $appIds = roster_kintone_officer_app_ids();
         if ($gate['enabled']) {
@@ -378,6 +388,8 @@ function roster_officer_build_plan(array $case, array $revision): ?array
             'operation' => $p['operation'],
             'record_id' => $p['kintone']['record_id'] ?? null,
             'revision' => $p['kintone']['revision'] ?? null,
+            // 新規登録の内容（執行・議会組織への所属は部員名簿から判定するため、比較後に変わったら accept で気づけるようにする）
+            'org_depend_state' => $p['operation'] === 'create' ? (string)($p['declared']['org_depend_state'] ?? '') : null,
         ], $people),
         'ledger' => ['operation' => $operation, 'record_id' => $record['record_id'] ?? null, 'revision' => $record['revision'] ?? null, 'register_date_mode' => $registerDateMode],
         'slots' => array_map(static fn(array $s): array => [$s['key'], $s['operation'], $s['planned_student_id']], $slots),
@@ -416,7 +428,7 @@ function roster_officer_return_suggestion(array $plan): string
     $lines = [];
     foreach ($plan['people'] ?? [] as $person) {
         if ($person['operation'] === 'needs_info') {
-            $lines[] = $person['roster_name'] . 'さん（' . $person['student_id'] . '）：役員の登録に次の情報が必要です。' . implode('・', $person['missing']) . ' を入力して再提出してください。';
+            $lines[] = $person['roster_name'] . 'さん（' . $person['student_id'] . '）：学籍番号から役員の登録に必要な情報（' . implode('・', $person['missing']) . '）を判定できませんでした。学籍番号・姓・名を確認して再提出してください。';
         }
     }
     return implode("\n", $lines);

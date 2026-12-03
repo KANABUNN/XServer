@@ -106,9 +106,9 @@ $ledger = static function (string $code) use ($fake): ?array {
     return null;
 };
 $puts = static fn(): array => array_values(array_filter($fake->appCalls, static fn(array $c): bool => $c[0] === 'PUT' && $c[1] === 21));
-$full = ['representative' => 'BM001', 'deputy_representative_1' => 'BM004', 'accountant' => 'BM002', 'general_affairs_1' => 'BM003'];
+$full = ['representative' => 'BM24001', 'deputy_representative_1' => 'BM24004', 'accountant' => 'BM24002', 'general_affairs_1' => 'BM24003'];
 
-$fake->people = [person(1, 'BM001', '代表', '一郎'), person(2, 'BM002', '会計', '二郎'), person(3, 'BM003', '総務', '三郎'), person(4, 'BM004', '副代', '四郎')];
+$fake->people = [person(1, 'BM24001', '代表', '一郎'), person(2, 'BM24002', '会計', '二郎'), person(3, 'BM24003', '総務', '三郎'), person(4, 'BM24004', '副代', '四郎')];
 // ID7: CA056・CA001・OR001 は活動中、CA099 は解散（FakeKintone の既定）
 $fake->officerRecords = [
     // コピーが ID7 と一致（送らない）
@@ -118,7 +118,7 @@ $fake->officerRecords = [
     // ID7 で解散になったが、コピーは活動中のまま
     ['id' => 502, 'revision' => 4, 'group_id' => 'CA099', 'group_name' => '解散した部', 'group_org' => ['CA099'], 'group_status' => '活動中', 'register_date' => '2024-11-09', 'group_key' => 'CA099', 'slots' => slots($fake, $full)],
     // 必須の副代表者1が空の旧レコード（kintone が保存を断る）
-    ['id' => 503, 'revision' => 2, 'group_id' => 'OR001', 'group_name' => '学生自治会', 'group_org' => ['OR001'], 'group_status' => '', 'register_date' => '2024-11-09', 'group_key' => 'OR001', 'slots' => slots($fake, ['representative' => 'BM001', 'accountant' => 'BM002'])],
+    ['id' => 503, 'revision' => 2, 'group_id' => 'OR001', 'group_name' => '学生自治会', 'group_org' => ['OR001'], 'group_status' => '', 'register_date' => '2024-11-09', 'group_key' => 'OR001', 'slots' => slots($fake, ['representative' => 'BM24001', 'accountant' => 'BM24002'])],
     // ID7 にない団体（送るとルックアップが失敗する）
     ['id' => 504, 'revision' => 1, 'group_id' => 'CA777', 'group_name' => '消えた団体', 'group_org' => ['CA777'], 'group_status' => '活動中', 'register_date' => '2024-11-09', 'group_key' => 'CA777', 'slots' => slots($fake, $full)],
 ];
@@ -142,11 +142,11 @@ check($sum['missing_group'] === ['CA777'] && $ledger('CA777')['group_status'] ==
 $f = $sum['failed'][0] ?? [];
 check(count($sum['failed']) === 1 && $f['group'] === 'OR001' && $f['reason'] === 'validation' && $f['retryable'] === false && in_array('deputy_representative_1_stundet_id', $f['fields'] ?? [], true),
     '必須が空の旧レコードは保存できないことを、団体コードと項目コードで記録して続ける', $sum['failed']);
-check(($ledger('CA001')['slots']['representative_stundet_id'] ?? '') === 'BM001' && $ledger('CA001')['register_date'] === '2025-04-01', '役員の枠と登録日は変えない');
+check(($ledger('CA001')['slots']['representative_stundet_id'] ?? '') === 'BM24001' && $ledger('CA001')['register_date'] === '2025-04-01', '役員の枠と登録日は変えない');
 $stored = roster_ledger_refresh_status($pdo, $settings);
 check($stored['status'] === 'ok' && $stored['is_due'] === false && ($stored['summary']['updated'] ?? null) === 2, '結果を記録し、正常に終わった直後は実行しない', $stored);
 $json = (string)$stored['row']['last_summary'];
-$leaks = array_values(array_filter(['BM00', '代表', '一郎', '@bene', 'アイスホッケー'], static fn(string $n): bool => str_contains($json, $n)));
+$leaks = array_values(array_filter(['BM240', '代表', '一郎', '@bene', 'アイスホッケー'], static fn(string $n): bool => str_contains($json, $n)));
 check($leaks === [], '記録には団体コード・件数・項目コードだけを残し、氏名・学籍番号・団体名を含めない', $leaks);
 
 section('間隔と再試行');
@@ -161,7 +161,7 @@ check($sum2['outdated'] === 1 && $sum2['updated'] === 0 && count($puts()) === 1 
 section('反映待ちのジョブがある団体は飛ばす');
 // CA056 の名簿を accept して、ワーカーが動く前に ID7 の団体名が変わった
 roster_officer_target_set('CA056', $form['id'], $admin);
-$members = [['BM001', '代表 一郎', '代表者'], ['BM004', '副代 四郎', '副代表者'], ['BM002', '会計 二郎', '会計長'], ['BM003', '総務 三郎', '総務'], ['BM006', '部員 六郎', '-']];
+$members = [['BM24001', '代表 一郎', '代表者'], ['BM24004', '副代 四郎', '副代表者'], ['BM24002', '会計 二郎', '会計長'], ['BM24003', '総務 三郎', '総務'], ['BM24006', '部員 六郎', '-']];
 $rows = [];
 foreach ($members as [$sid, $name, $role]) {
     $rows[] = ['key' => 'k' . $sid, 'kintone_row_id' => null, 'membership_status' => '在籍', 'name' => $name, 'student_id' => $sid, 'role' => $role, 'phone_number' => '090-0000-0000', 'uses_group_email' => false, 'is_website_editor' => false];

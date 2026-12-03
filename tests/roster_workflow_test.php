@@ -165,7 +165,9 @@ check($cleaned === $names, 'かな始まり・「一」終わりの氏名をそ�
 check(roster_clean_text("\u{3000} 福岡\u{3000}太郎 \u{3000}", 100) === "福岡\u{3000}太郎" && roster_clean_text("工大\t\t花子\n", 100) === '工大 花子',
     '前後の半角・全角空白は除き、途中の空白はそのまま（タブ・改行は半角空白1つ）', [roster_clean_text("\u{3000} 福岡\u{3000}太郎 \u{3000}", 100), roster_clean_text("工大\t\t花子\n", 100)]);
 $kanaRows = roster_normalize_rows(make_rows([['name' => 'ダミー 健一', 'student_id' => 'BM23009']]));
-check($kanaRows[0]['name'] === 'ダミー 健一', '名簿の行の氏名も壊さない', $kanaRows[0]['name']);
+check($kanaRows[0]['family_name'] === 'ダミー' && $kanaRows[0]['personal_name'] === '健一' && $kanaRows[0]['name'] === 'ダミー　健一', '名簿の行の氏名も壊さない（姓・名に分けて、全角空白でつなぐ）', $kanaRows[0]);
+$kanaRows = roster_normalize_rows(make_rows([['family_name' => ' ダミー ', 'personal_name' => '健一 ', 'student_id' => 'BM23009']]));
+check($kanaRows[0]['name'] === 'ダミー　健一', '姓・名の欄の前後の空白を除いても、かな始まり・「一」終わりは壊さない', $kanaRows[0]['name']);
 $rowsV1 = make_rows([
     ['name' => '福岡 太郎', 'student_id' => 'BM23001', 'role' => '代表者', 'phone_number' => '090-1234-5678', 'uses_group_email' => true],
     ['name' => '工大 花子', 'student_id' => 'BM23002', 'role' => 'マネージャー', 'membership_status' => '入部', 'is_website_editor' => true],

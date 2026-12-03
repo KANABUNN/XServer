@@ -137,6 +137,90 @@ function roster_role_from_input(string $input): ?string
     };
 }
 
+/** 部員ごとにチェックで付けられる役職（「役職なし」以外）。兼務は複数チェックで表す。 */
+function roster_checkable_roles(): array
+{
+    return array_values(array_filter(roster_role_values(), static fn(string $v): bool => $v !== '-'));
+}
+
+/** 同じ人が兼ねられない役職の組（長と副長） */
+function roster_exclusive_role_pairs(): array
+{
+    return [['代表者', '副代表者'], ['会計長', '副会計長']];
+}
+
+/**
+ * 画面から送られた役職のチェックを正規化する（選択肢の順、重複なし）。
+ * roles を持たない行（旧形式・kintone から読み込んだ行）は、単一の役職 $fallbackRole から作る。
+ */
+function roster_normalize_roles(mixed $raw, string $fallbackRole): array
+{
+    $checkable = roster_checkable_roles();
+    $values = is_array($raw) ? $raw : ($fallbackRole !== '' && $fallbackRole !== '-' ? [$fallbackRole] : []);
+    $roles = [];
+    foreach ($values as $value) {
+        $role = roster_role_from_input(is_scalar($value) ? (string)$value : '');
+        if ($role !== null && in_array($role, $checkable, true)) {
+            $roles[$role] = true;
+        }
+    }
+    $roles = array_keys($roles);
+    usort($roles, static fn(string $a, string $b): int => roster_role_order($a) <=> roster_role_order($b));
+    return $roles;
+}
+
+/** 部員名簿（ID20）の役職は1つしか入らないため、チェックのうち選択肢の順で最も上の役職を入れる */
+function roster_primary_role(array $roles): string
+{
+    $best = '-';
+    foreach ($roles as $role) {
+        if (roster_role_order((string)$role) < roster_role_order($best)) {
+            $best = (string)$role;
+        }
+    }
+    return $best;
+}
+
+/** 部員名簿の氏名の姓と名の区切り（全角空白） */
+const ROSTER_NAME_SEPARATOR = "\u{3000}";
+
+/**
+ * 氏名を姓と名に分ける。最初の空白（半角・全角）で分け、空白がなければ推測せず全体を姓とする（名は空）。
+ */
+function roster_split_name(string $name): array
+{
+    $name = preg_replace('/\A[\s\x{3000}]+|[\s\x{3000}]+\z/u', '', $name) ?? $name;
+    $parts = preg_split('/[\s\x{3000}]+/u', $name, 2);
+    if (!is_array($parts) || count($parts) < 2) {
+        return [$name, ''];
+    }
+    return [$parts[0], $parts[1]];
+}
+
+/**
+ * 姓と名から部員名簿の氏名を作る（全角空白で区切る）。
+ * 既存の名簿から読み込んだ行で、空白を除くと元の氏名と同じなら元の表記（半角空白など）を保つ。区切りだけの違いを変更にしない。
+ */
+function roster_join_name(string $family, string $personal, ?string $original = null): string
+{
+    if ($original !== null && $original !== '' && roster_name_compact($original) === roster_name_compact($family . $personal)) {
+        return $original;
+    }
+    if ($personal === '') {
+        return $family;
+    }
+    if ($family === '') {
+        return $personal;
+    }
+    return $family . ROSTER_NAME_SEPARATOR . $personal;
+}
+
+/** 氏名の空白（半角・全角）を除いた比較用の表記 */
+function roster_name_compact(string $name): string
+{
+    return preg_replace('/[\s\x{3000}]+/u', '', $name) ?? $name;
+}
+
 /** フォーム設定（managed_forms.settings_json）から名簿の設定を取り出す */
 function roster_form_settings(array $settings): array
 {
@@ -221,8 +305,11 @@ function roster_nullable_bool(mixed $value): ?bool
 /**
  * 画面から送られた行を、保存用の形へ正規化する（不足項目はそのまま残す）。
  * kintone_row_id は、サーバー側で保持している比較元（$allowedRowIds）に含まれるものだけを残す。
+ * 氏名は姓（family_name）と名（personal_name）で受け取り、部員名簿の氏名（name）はサーバーで組み立てる。
+ * 役職はチェック（roles）で受け取り、部員名簿の役職（role）は roster_primary_role() で決める。
+ * $baseNames（比較元の行ID => 氏名）は、区切りだけの違いを変更にしないために使う。
  */
-function roster_normalize_rows(mixed $rawRows, array $allowedRowIds = []): array
+function roster_normalize_rows(mixed $rawRows, array $allowedRowIds = [], array $baseNames = []): array
 {
     if (!is_array($rawRows)) {
         throw new RosterException('名簿の形式が不正です。');
@@ -245,15 +332,28 @@ function roster_normalize_rows(mixed $rawRows, array $allowedRowIds = []): array
         }
         $seenKeys[$key] = true;
         $rowId = trim((string)($raw['kintone_row_id'] ?? ''));
+        $rowId = ($rowId !== '' && ctype_digit($rowId) && isset($allowed[$rowId])) ? $rowId : null;
         $role = roster_role_from_input((string)($raw['role'] ?? ''));
+        $roles = roster_normalize_roles($raw['roles'] ?? null, $role ?? '');
         $status = trim((string)($raw['membership_status'] ?? ''));
+        if (array_key_exists('family_name', $raw) || array_key_exists('personal_name', $raw)) {
+            $family = roster_clean_text($raw['family_name'] ?? '', 50);
+            $personal = roster_clean_text($raw['personal_name'] ?? '', 50);
+        } else {
+            [$family, $personal] = roster_split_name(roster_clean_text($raw['name'] ?? '', $nameMax));
+        }
+        $original = $rowId !== null && isset($baseNames[$rowId]) ? (string)$baseNames[$rowId] : null;
         $rows[] = [
             'key' => mb_substr($key, 0, 40),
-            'kintone_row_id' => ($rowId !== '' && ctype_digit($rowId) && isset($allowed[$rowId])) ? $rowId : null,
+            'kintone_row_id' => $rowId,
             'membership_status' => in_array($status, roster_status_options(), true) ? $status : '',
-            'name' => roster_clean_text($raw['name'] ?? '', $nameMax),
+            'family_name' => $family,
+            'personal_name' => $personal,
+            'name' => mb_substr(roster_join_name($family, $personal, $original), 0, $nameMax + 1, 'UTF-8'),
             'student_id' => roster_normalize_student_id($raw['student_id'] ?? ''),
-            'role' => $role ?? (string)($raw['role'] ?? ''),
+            'roles' => $roles,
+            // 役職のチェックがない旧形式の行で、選択肢にない値は検証でエラーにするため残す
+            'role' => is_array($raw['roles'] ?? null) || $role !== null ? roster_primary_role($roles) : (string)($raw['role'] ?? ''),
             'phone_number' => roster_normalize_phone($raw['phone_number'] ?? ''),
             'uses_group_email' => roster_bool($raw['uses_group_email'] ?? false),
             'is_website_editor' => roster_bool($raw['is_website_editor'] ?? false),
@@ -282,15 +382,20 @@ function roster_validate_rows(array $rows, array $rosterSettings): array
     $nameMax = (int)roster_config('rules.name_max_length', 100);
     $studentIds = [];
     $roleValues = roster_role_values();
+    $holders = [];
     foreach ($rows as $i => $row) {
         $label = ($i + 1) . '行目';
         if ((string)$row['membership_status'] === '') {
             $add($errors, $i, 'membership_status', $label . '：状態（入部・在籍・卒部・退部）を選択してください。');
         }
-        if ((string)$row['name'] === '') {
-            $add($errors, $i, 'name', $label . '：氏名を入力してください。');
-        } elseif (mb_strlen((string)$row['name'], 'UTF-8') > $nameMax) {
-            $add($errors, $i, 'name', $label . '：氏名は' . $nameMax . '文字以内で入力してください。');
+        if ((string)($row['family_name'] ?? '') === '') {
+            $add($errors, $i, 'family_name', $label . '：姓を入力してください。');
+        }
+        if ((string)($row['personal_name'] ?? '') === '') {
+            $add($errors, $i, 'personal_name', $label . '：名を入力してください（既存の名簿から取得した氏名は、姓と名に分けてください）。');
+        }
+        if (mb_strlen((string)$row['name'], 'UTF-8') > $nameMax) {
+            $add($errors, $i, 'family_name', $label . '：氏名は' . $nameMax . '文字以内で入力してください。');
         }
         $sid = (string)$row['student_id'];
         if ($sid === '') {
@@ -301,7 +406,18 @@ function roster_validate_rows(array $rows, array $rosterSettings): array
             $studentIds[$sid][] = $i;
         }
         if (!in_array((string)$row['role'], $roleValues, true)) {
-            $add($errors, $i, 'role', $label . '：役職を選択肢から選んでください。');
+            $add($errors, $i, 'roles', $label . '：役職を選択肢から選んでください。');
+        }
+        $held = (array)($row['roles'] ?? []);
+        foreach (roster_exclusive_role_pairs() as [$head, $deputy]) {
+            if (in_array($head, $held, true) && in_array($deputy, $held, true)) {
+                $add($errors, $i, 'roles', $label . '：' . roster_role_label($head) . 'と' . roster_role_label($deputy) . 'は兼務できません。');
+            }
+        }
+        if (in_array((string)$row['membership_status'], roster_active_statuses(), true)) {
+            foreach ($held as $role) {
+                $holders[(string)$role][] = $i;
+            }
         }
         $phone = (string)$row['phone_number'];
         if ($phone !== '') {
@@ -313,6 +429,15 @@ function roster_validate_rows(array $rows, array $rosterSettings): array
             $add($errors, $i, 'phone_number', $label . '：この部員は電話番号が必須です（' . roster_role_label((string)$row['role']) . '）。');
         }
     }
+    // 役職ごとの人数の上限（役員台帳の枠の数。マネージャーは上限なし）。在籍・入部の部員だけを数える
+    foreach (roster_officer_role_limits() as $role => $limit) {
+        $indexes = $holders[$role] ?? [];
+        if (count($indexes) > $limit) {
+            foreach ($indexes as $i) {
+                $add($errors, $i, 'roles', ($i + 1) . '行目：' . roster_role_label($role) . 'は' . $limit . '人までです（在籍・入部の' . count($indexes) . '人にチェックがあります）。');
+            }
+        }
+    }
     foreach ($studentIds as $sid => $indexes) {
         if (count($indexes) > 1) {
             foreach ($indexes as $i) {
@@ -320,7 +445,7 @@ function roster_validate_rows(array $rows, array $rosterSettings): array
             }
         }
     }
-    $activeLeaders = array_filter($rows, static fn(array $r): bool => $r['role'] === '代表者' && in_array($r['membership_status'], roster_active_statuses(), true));
+    $activeLeaders = array_filter($rows, static fn(array $r): bool => in_array('代表者', (array)($r['roles'] ?? [$r['role']]), true) && in_array($r['membership_status'], roster_active_statuses(), true));
     if ($rows !== [] && $activeLeaders === []) {
         $add($warnings, null, 'role', '在籍・入部の部員に「部長・主将」がいません。');
     }
@@ -370,8 +495,11 @@ function roster_snapshot_rows(array $rows): array
     return array_map(static fn(array $row): array => [
         'kintone_row_id' => $row['kintone_row_id'] ?? null,
         'membership_status' => (string)$row['membership_status'],
+        'family_name' => (string)($row['family_name'] ?? ''),
+        'personal_name' => (string)($row['personal_name'] ?? ''),
         'name' => (string)$row['name'],
         'student_id' => (string)$row['student_id'],
+        'roles' => array_values(array_map('strval', (array)($row['roles'] ?? []))),
         'role' => (string)$row['role'],
         'phone_number' => (string)$row['phone_number'],
         'uses_group_email' => (bool)$row['uses_group_email'],
