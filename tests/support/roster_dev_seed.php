@@ -22,6 +22,10 @@ require_once dirname(__DIR__, 2) . '/apps/shared_accounts.php';
 require_once __DIR__ . '/fake_kintone.php';
 
 $fake = FakeKintone::persistent($argv[1]);
+// 団体管理のテストで変えた ID7 の団体と部室（ID28）を元に戻す
+$defaults = new FakeKintone();
+$fake->groups = $defaults->groups;
+$fake->clubRooms = $defaults->clubRooms;
 $fake->records = [];
 $fake->officerFieldsMigrated = false; // ID21 は調査時の設定（総務1が必須・一意キーなし）から始める
 $fake->nextRecordId = 1;

@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 /**
- * 団体管理（詳細）。ID7 の基本情報、Forms の団体選択での表示、部員名簿の提出、代表者の履歴を表示する。
+ * 団体管理（詳細）。ID7 の基本情報、Forms の団体選択での表示、部員名簿の提出、代表者の履歴、変更履歴を表示する。
  * 担当者（operator）以上は、手動で処理した代表者の交代を記録できる（ID21 は変えない）。
+ * roster.groups.write_enabled が true なら、基本情報の変更（ID7 へ保存）と部室（ID28）の団体名の取り直しもできる。
  */
 
 require_once __DIR__ . '/_roster.php';
@@ -42,10 +43,17 @@ $orgList = static fn(array $entities): string => $entities === [] ? '<span class
 $value = static fn(string $text): string => $text !== '' ? kintone_h($text) : '<span class="text-subtle">—</span>';
 $csrf = kintone_auth_csrf_field();
 $current = $detail['current_representative'];
+$writable = roster_group_write_enabled();
+$canEdit = $canOperate && $writable && $detail['in_kintone'] && $detail['source'] === 'kintone';
+$clubroom = $detail['in_kintone'] && $detail['source'] === 'kintone' ? roster_group_clubroom_state($g) : null;
+$changes = roster_group_changes(roster_db(), $g['code']);
 
 $actions = '<a class="btn btn--ghost" href="groups.php">' . fitsc_icon('arrow-left') . '<span class="hide-mobile">団体一覧</span></a>';
 if ($kintoneUrl !== '') {
     $actions .= '<a class="btn btn--ghost" href="' . kintone_h($kintoneUrl) . '" target="_blank" rel="noopener">' . fitsc_icon('external') . '<span class="hide-mobile">kintone で開く</span></a>';
+}
+if ($canEdit) {
+    $actions .= '<a class="btn btn--primary" href="group_edit.php?code=' . rawurlencode($g['code']) . '">' . fitsc_icon('edit') . '<span class="hide-mobile">基本情報を変更</span></a>';
 }
 kintone_page_header($g['name'] !== '' ? $g['name'] : $g['code'], $user, [
     'subtitle' => $g['code'] . ($g['rank'] !== '' ? ' ・ ' . $g['rank'] : '') . ($g['status'] !== '' ? ' ・ ' . $g['status'] : ''),
@@ -61,7 +69,7 @@ kintone_render_flash();
 
 <section class="card">
   <div class="card__header">
-    <div><div class="card__title"><?= fitsc_icon('building') ?>基本情報（ID7）</div><p class="card__subtitle">kintone の「公認団体・組織」の内容です。変更は kintone で行ってください。</p></div>
+    <div><div class="card__title"><?= fitsc_icon('building') ?>基本情報（ID7）</div><p class="card__subtitle">kintone の「公認団体・組織」の内容です。<?= $canEdit ? '「基本情報を変更」から ID7 に保存できます（識別記号・組織は変えられません）。' : '変更は kintone で行ってください。' ?></p></div>
   </div>
   <div class="card__body">
     <dl class="dl dl--grid">
@@ -78,6 +86,31 @@ kintone_render_flash();
       <div><dt>ID7 のレコード</dt><dd><?= (int)$g['record_id'] > 0 ? '#' . (int)$g['record_id'] . ' ・ リビジョン ' . (int)$g['revision'] : '<span class="text-subtle">—</span>' ?></dd></div>
       <div><dt>ID7 の更新</dt><dd><?= $value($g['updated_at']) ?></dd></div>
     </dl>
+    <?php if (is_array($clubroom)): ?>
+      <div class="kt-clubroom">
+        <span class="text-subtle"><?= fitsc_icon('door', 'ico--sm') ?> 部室（ID28）：</span>
+        <?php if (!$clubroom['configured']): ?>
+          <span class="text-subtle">kintone管理サイトに未登録のため確認できません</span>
+        <?php elseif ($clubroom['error'] !== ''): ?>
+          <span class="text-warning">読み込めませんでした（<?= kintone_h($clubroom['error']) ?>）</span>
+        <?php elseif ($clubroom['records'] === []): ?>
+          <span class="text-subtle">この団体のレコードはありません</span>
+        <?php else: ?>
+          <span><?= count($clubroom['records']) ?>件</span>
+          <?php if ($clubroom['out_of_sync'] === 0): ?>
+            <?= kt_roster_badge('団体名・組織は ID7 と同じ', 'success') ?>
+          <?php else: ?>
+            <?= kt_roster_badge($clubroom['out_of_sync'] . '件の団体名・組織が ID7 と違う', 'warning') ?>
+            <?php if ($canEdit): ?>
+              <form method="post" action="api/group_action.php" class="inline" data-confirm="部室（ID28）の <?= (int)$clubroom['out_of_sync'] ?>件に識別記号を送り直して、団体名・組織を ID7 から取り直します。" data-confirm-title="部室を ID7 に合わせますか？" data-confirm-ok="合わせる" data-confirm-tone="primary">
+                <?= $csrf ?><input type="hidden" name="action" value="clubroom_sync"><input type="hidden" name="code" value="<?= kintone_h($g['code']) ?>">
+                <button type="submit" class="btn btn--sm" data-busy><?= fitsc_icon('refresh') ?>部室を合わせる</button>
+              </form>
+            <?php endif; ?>
+          <?php endif; ?>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
   </div>
 </section>
 
@@ -139,6 +172,42 @@ kintone_render_flash();
             <td><?= kt_roster_review_badge((string)$c['review_state']) ?></td>
             <td><?= ((string)$c['apply_state'] !== ROSTER_APPLY_NONE || (string)$c['review_state'] === ROSTER_REVIEW_ACCEPTED) ? kt_roster_apply_badge((string)$c['apply_state']) : '<span class="text-subtle">—</span>' ?><?php if (!empty($c['last_applied_at'])): ?><span class="cell-sub">反映 <?= kintone_h((string)$c['last_applied_at']) ?></span><?php endif; ?></td>
             <td class="text-xs nowrap"><?= kintone_h((string)$c['updated_at']) ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  <?php endif; ?>
+</section>
+
+<section class="card">
+  <div class="card__header">
+    <div><div class="card__title"><?= fitsc_icon('file-text') ?>変更履歴</div><p class="card__subtitle">この画面から ID7 に保存した変更・登録と、部室（ID28）の取り直しの記録です（kintone で直接変更した内容は含みません）。</p></div>
+  </div>
+  <?php if ($changes === []): ?>
+    <div class="empty"><span class="empty__icon"><?= fitsc_icon('file-text') ?></span><span>記録はまだありません。</span></div>
+  <?php else: ?>
+    <div class="table-wrap is-stacked kt-table-flat">
+      <table class="table table--compact">
+        <thead><tr><th>日時</th><th>内容</th><th>変更</th><th>結果</th><th>担当者</th></tr></thead>
+        <tbody>
+        <?php foreach ($changes as $ch): ?>
+          <tr>
+            <td class="text-xs nowrap"><?= kintone_h((string)$ch['created_at']) ?></td>
+            <td class="nowrap"><?= kintone_h(roster_group_change_action_label((string)$ch['action'])) ?><?php if ($ch['revision_after'] !== null): ?><span class="cell-sub">リビジョン <?= $ch['revision_before'] !== null ? (int)$ch['revision_before'] . ' → ' : '' ?><?= (int)$ch['revision_after'] ?></span><?php endif; ?></td>
+            <td>
+              <ul class="kt-change-list">
+                <?php foreach ($ch['changes'] as $c): ?>
+                  <li><span class="text-subtle"><?= kintone_h((string)($c['label'] ?? '')) ?>：</span><?php if ((string)($c['before'] ?? '') !== ''): ?><span class="kt-old"><span><?= kintone_h((string)$c['before']) ?></span></span> → <?php endif; ?><span class="kt-new"><?= kintone_h((string)($c['after'] ?? '')) ?></span></li>
+                <?php endforeach; ?>
+              </ul>
+            </td>
+            <td class="text-xs">
+              <?php foreach (roster_group_effect_lines($ch['effects']) as [$tone, $line]): ?>
+                <div class="<?= $tone === 'warn' ? 'text-warning' : 'text-subtle' ?>"><?= kintone_h($line) ?></div>
+              <?php endforeach; ?>
+            </td>
+            <td class="text-xs"><?= kintone_h((string)($ch['actor_name'] ?? '')) ?><?= (string)($ch['actor_login'] ?? '') !== '' ? '<span class="cell-sub mono">' . kintone_h((string)$ch['actor_login']) . '</span>' : '' ?></td>
           </tr>
         <?php endforeach; ?>
         </tbody>

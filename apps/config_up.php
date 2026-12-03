@@ -394,11 +394,14 @@ return [
             'group_app_key' => 'groups',         // ID7 公認団体・組織（同期ロール: manual）
             'people_app_key' => 'roster_people',    // ID22 登録者（第2段階・同期ロール: manual）
             'officer_app_key' => 'roster_officers', // ID21 役員台帳（第2段階・同期ロール: manual）
+            'clubroom_app_key' => 'club_rooms',     // ID28 部室（第3段階・団体名の取り直し。同期ロール: manual）
         ],
         'groups' => [
             'allowed_ranks' => ['部', '同好会', '愛好会', '組織'],
             'allowed_statuses' => ['活動中', '結成登録中'],
             'directory_max_age_minutes' => 360,
+            // 団体管理から ID7 へ保存する（ID7 のトークンを閲覧・追加・編集の権限があるものに替えてから true にする）
+            'write_enabled' => false,
         ],
         // 第2段階の ID22/ID21 への書込み。false の間は比較・計画のプレビューだけが動く
         'officers' => [

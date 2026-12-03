@@ -60,19 +60,20 @@ function roster_kintone_test_transport(?callable $transport = null, bool $set = 
     return $current;
 }
 
-/** 'roster'（ID20）/ 'group'（ID7）/ 'people'（ID22）/ 'officers'（ID21）の接続情報 */
+/** 'roster'（ID20）/ 'group'（ID7）/ 'people'（ID22）/ 'officers'（ID21）/ 'clubroom'（ID28 部室）の接続情報 */
 function roster_kintone_app_context(string $which): array
 {
     $appKey = (string)roster_config(match ($which) {
         'group' => 'kintone.group_app_key',
         'people' => 'kintone.people_app_key',
         'officers' => 'kintone.officer_app_key',
+        'clubroom' => 'kintone.clubroom_app_key',
         default => 'kintone.roster_app_key',
     });
     if (roster_kintone_test_transport() !== null) {
         return [
             'app_key' => $appKey,
-            'app_id' => (int)roster_config('kintone.test_app_ids.' . $which, ['group' => 7, 'people' => 22, 'officers' => 21][$which] ?? 20),
+            'app_id' => (int)roster_config('kintone.test_app_ids.' . $which, ['group' => 7, 'people' => 22, 'officers' => 21, 'clubroom' => 28][$which] ?? 20),
             'base_url' => 'https://roster-test.invalid',
             'token' => 'test-token-' . $which,
         ];

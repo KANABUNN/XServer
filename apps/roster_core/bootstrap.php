@@ -22,6 +22,7 @@ function roster_default_config(): array
             'group_app_key' => 'groups',         // ID7 公認団体・組織（団体一覧・団体確認・ルックアップ参照用）
             'people_app_key' => 'roster_people',    // ID22 登録者（第2段階）
             'officer_app_key' => 'roster_officers', // ID21 役員台帳（第2段階）
+            'clubroom_app_key' => 'club_rooms',     // ID28 部室（第3段階・団体名を変えたときに group_id を再送して取り直す）
             'record_fields' => [
                 'group_code' => 'group_id',
                 'group_name' => 'group_name',
@@ -57,6 +58,12 @@ function roster_default_config(): array
                 'founder_name' => '文字列__1行__2',
                 'founder_student_id' => '文字列__1行__3',
             ],
+            // 部室（ID28）の項目。group_id は ID7 の識別記号をキーにしたルックアップ（団体名・組織をコピーする）
+            'clubroom_fields' => [
+                'group_code' => 'group_id',
+                'group_name' => 'group_name',
+                'org' => 'group_org',
+            ],
             'timeout_seconds' => 30,
             'connect_timeout_seconds' => 10,
         ],
@@ -64,6 +71,12 @@ function roster_default_config(): array
             'allowed_ranks' => ['部', '同好会', '愛好会', '組織'],
             'allowed_statuses' => ['活動中', '結成登録中'],
             'directory_max_age_minutes' => 360,
+            // 団体管理（kintone管理サイト）から ID7 へ保存するスイッチ。false の間は一覧・詳細の表示と代表者の手動記録だけが動く。
+            // ID7 の API トークンを閲覧・追加・編集の権限があるものに替えてから true にする
+            'write_enabled' => false,
+            // 団体名を変えたら、部室（ID28）の該当レコードへ group_id を再送して団体名を取り直す
+            // （ID7 の「他アプリ更新プラグイン」は kintone の画面で保存したときだけ動き、API の保存では動かないため）
+            'clubroom_sync' => true,
         ],
         'officers' => [
             // 第2段階の書込みスイッチ。比較・計画のプレビューは false のままで動く。
@@ -242,5 +255,6 @@ require_once __DIR__ . '/officer_plan.php';
 require_once __DIR__ . '/officer_apply.php';
 require_once __DIR__ . '/ledger_refresh.php';
 require_once __DIR__ . '/groups.php';
+require_once __DIR__ . '/group_write.php';
 require_once __DIR__ . '/verification.php';
 require_once __DIR__ . '/worker.php';

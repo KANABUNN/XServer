@@ -10,6 +10,9 @@ declare(strict_types=1);
  * - リビジョン不一致は 409 GAIA_CO02、ルックアップ参照先のトークンが無ければ 403
  * - 第2段階: ID22 は学籍番号・メールの重複禁止、ID21 は団体キーの重複禁止・必須項目・ルックアップのコピーを模擬する。
  *   ルックアップの学籍番号を空にするとコピー先も空になる（実機では試作アプリで確認すること）
+ * - 第3段階: ID7 の更新・追加（識別記号・団体メールの重複禁止、必須、選択肢、存在しない組織コードの拒否）と、
+ *   ID28 部室の group_id の再送（ルックアップで団体名・組織を取り直す。ID7 のトークンも要る）を模擬する。
+ *   ID7 のレコード番号は $groups の並び順（1始まり）。
  */
 
 final class FakeKintone
@@ -36,11 +39,22 @@ final class FakeKintone
     /** ID21 に group_status（ID7 の活動状況のコピー）がある本番の形（2026-12-02 に本番 ID21 へ追加） */
     public bool $officerStatusCopy = false;
     public array $groups = [
-        ['id' => 'CA056', 'name' => '福工大謎解きサークル', 'rank' => '同好会', 'status' => '活動中', 'mail' => 'nazo@example.jp'],
-        ['id' => 'CA001', 'name' => 'アイスホッケー', 'rank' => '部', 'status' => '活動中', 'mail' => 'hockey@example.jp'],
-        ['id' => 'OR001', 'name' => '学生自治会', 'rank' => '組織', 'status' => '活動中', 'mail' => 'org@example.jp'],
-        ['id' => 'CA099', 'name' => '解散した部', 'rank' => '部', 'status' => '解散', 'mail' => 'gone@example.jp'],
+        ['id' => 'CA056', 'name' => '福工大謎解きサークル', 'name_kana' => 'ふっこうだいなぞときさーくる', 'rank' => '同好会', 'status' => '活動中', 'mail' => 'nazo@example.jp', 'belong' => ['B_CULTURE']],
+        ['id' => 'CA001', 'name' => 'アイスホッケー', 'name_kana' => 'あいすほっけー', 'rank' => '部', 'status' => '活動中', 'mail' => 'hockey@example.jp', 'belong' => ['B_SPORTS']],
+        ['id' => 'OR001', 'name' => '学生自治会', 'name_kana' => 'がくせいじちかい', 'rank' => '組織', 'status' => '活動中', 'mail' => 'org@example.jp', 'belong' => ['B_ORG']],
+        ['id' => 'CA099', 'name' => '解散した部', 'name_kana' => 'かいさんしたぶ', 'rank' => '部', 'status' => '解散', 'mail' => 'gone@example.jp', 'belong' => ['B_SPORTS']],
     ];
+    /** ID28 部室（group_id は ID7 の識別記号のルックアップ。団体名・組織をコピーする） */
+    public array $clubRooms = [
+        ['id' => 1, 'revision' => 3, 'group_id' => 'CA056', 'group_name' => '福工大謎解きサークル', 'group_org' => ['CA056']],
+        ['id' => 2, 'revision' => 1, 'group_id' => 'CA001', 'group_name' => 'アイスホッケー', 'group_org' => ['CA001']],
+        ['id' => 3, 'revision' => 1, 'group_id' => 'CA001', 'group_name' => 'アイスホッケー', 'group_org' => ['CA001']],
+    ];
+    /** cybozu にある組織コード（ID7 の所属・組織に使われているコードのほかに、新しい団体用に作ってある組織） */
+    public array $extraOrgs = ['CA100', 'B_NEW'];
+    /** ID7・ID28 への書込み回数（第3段階） */
+    public int $groupWrites = 0;
+    public int $clubroomWrites = 0;
 
     /** ローカル確認用: 状態を JSON ファイルに保存して、リクエストをまたいで使う */
     public ?string $statePath = null;
@@ -52,7 +66,7 @@ final class FakeKintone
         if (is_file($path)) {
             $state = json_decode((string)file_get_contents($path), true);
             if (is_array($state)) {
-                foreach (['records', 'nextRecordId', 'nextRowId', 'newFieldsPresent', 'groups', 'people', 'officerRecords', 'officerFieldsMigrated'] as $key) {
+                foreach (['records', 'nextRecordId', 'nextRowId', 'newFieldsPresent', 'groups', 'people', 'officerRecords', 'officerFieldsMigrated', 'clubRooms'] as $key) {
                     if (array_key_exists($key, $state)) {
                         $fake->$key = $state[$key];
                     }
@@ -77,6 +91,7 @@ final class FakeKintone
             'people' => $this->people,
             'officerRecords' => $this->officerRecords,
             'officerFieldsMigrated' => $this->officerFieldsMigrated,
+            'clubRooms' => $this->clubRooms,
         ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
     }
 
@@ -106,6 +121,12 @@ final class FakeKintone
     private function dispatch(string $method, string $path, array $payload, int $tokens): array
     {
         $app = (int)($payload['app'] ?? 0);
+        if ($app === 7 && in_array($path, ['/k/v1/record.json', '/k/v1/app/form/fields.json'], true)) {
+            return $this->groupApi($method, $path, $payload);
+        }
+        if ($app === 28) {
+            return $this->clubroomApi($method, $path, $payload, $tokens);
+        }
         if ($path === '/k/v1/record.json' && in_array($app, [21, 22], true)) {
             return $app === 22 ? $this->personRecord($method, $payload, $tokens) : $this->officerRecord($method, $payload, $tokens);
         }
@@ -122,29 +143,13 @@ final class FakeKintone
             $out = [];
             foreach ($this->groups as $i => $g) {
                 if ($g['id'] === $match[1]) {
-                    $out[] = [
-                        '$id' => ['value' => (string)($i + 1)], '$revision' => ['value' => (string)($g['revision'] ?? 1)],
-                        'id' => ['value' => $g['id']], 'name' => ['value' => $g['name']], 'status' => ['value' => $g['status']],
-                        'org' => ['value' => array_map(static fn(string $c): array => ['code' => $c, 'name' => $c], $g['org'] ?? [$g['id']])],
-                    ];
+                    $out[] = $this->exportGroup($g, $i);
                 }
             }
             return ['status' => 200, 'body' => ['records' => $out]];
         }
         if ($method === 'GET' && $path === '/k/v1/records.json' && (int)$payload['app'] === 7) {
-            $records = array_map(fn(array $g, int $i): array => [
-                '$id' => ['value' => (string)($i + 1)], '$revision' => ['value' => (string)($g['revision'] ?? 1)],
-                'id' => ['value' => $g['id']], 'name' => ['value' => $g['name']], 'rank' => ['value' => $g['rank']],
-                'status' => ['value' => $g['status']], 'mail' => ['value' => $g['mail']],
-                'org' => ['value' => array_map(static fn(string $c): array => ['code' => $c, 'name' => $c], $g['org'] ?? [$g['id']])],
-                // 団体管理（第3段階）で表示する項目
-                'name_kana' => ['value' => $g['name_kana'] ?? ''],
-                'belong' => ['value' => array_map(static fn(string $c): array => ['code' => $c, 'name' => $c . 'の所属'], $g['belong'] ?? [])],
-                'founding_day' => ['value' => $g['founding_day'] ?? ''],
-                '文字列__1行__2' => ['value' => $g['founder_name'] ?? ''],
-                '文字列__1行__3' => ['value' => $g['founder_student_id'] ?? ''],
-                'updated_at' => ['value' => $g['updated_at'] ?? '2026-04-01T00:00:00Z'],
-            ], $this->groups, array_keys($this->groups));
+            $records = array_map(fn(array $g, int $i): array => $this->exportGroup($g, $i), $this->groups, array_keys($this->groups));
             return ['status' => 200, 'body' => ['records' => str_contains((string)$payload['query'], 'offset 0') ? $records : []]];
         }
         if ($method === 'GET' && $path === '/k/v1/records.json' && preg_match('/group_id like "([^"]+)"/', (string)$payload['query'], $like) === 1) {
@@ -220,6 +225,190 @@ final class FakeKintone
             }
             $r['revision']++;
             return ['status' => 200, 'body' => ['revision' => (string)$r['revision']]];
+        }
+        return ['status' => 400, 'body' => ['code' => 'CB_IL02', 'message' => 'unsupported ' . $method . ' ' . $path]];
+    }
+
+    /* ---------------- 第3段階: ID7 公認団体・組織 / ID28 部室 ---------------- */
+
+    private function exportGroup(array $g, int $i): array
+    {
+        return [
+            '$id' => ['value' => (string)($i + 1)], '$revision' => ['value' => (string)($g['revision'] ?? 1)],
+            'id' => ['value' => $g['id']], 'name' => ['value' => $g['name']], 'rank' => ['value' => $g['rank']],
+            'status' => ['value' => $g['status']], 'mail' => ['value' => $g['mail']],
+            'org' => ['value' => array_map(static fn(string $c): array => ['code' => $c, 'name' => $c], $g['org'] ?? [$g['id']])],
+            // 団体管理（第3段階）で表示する項目
+            'name_kana' => ['value' => $g['name_kana'] ?? ''],
+            'belong' => ['value' => array_map(static fn(string $c): array => ['code' => $c, 'name' => $c . 'の所属'], $g['belong'] ?? [])],
+            'founding_day' => ['value' => ($g['founding_day'] ?? '') !== '' ? $g['founding_day'] : null],
+            '文字列__1行__2' => ['value' => $g['founder_name'] ?? ''],
+            '文字列__1行__3' => ['value' => $g['founder_student_id'] ?? ''],
+            'updated_at' => ['value' => $g['updated_at'] ?? '2026-04-01T00:00:00Z'],
+        ];
+    }
+
+    /** ID7 の選択肢（本番と同じ並び） */
+    public const GROUP_STATUSES = ['結成登録中', '活動中', '停止', '休止', '解散'];
+    public const GROUP_RANKS = ['組織', '部', '同好会', '愛好会', '手続き中'];
+
+    private function groupFields(): array
+    {
+        $options = static fn(array $labels): array => array_combine($labels, array_map(static fn(string $l, int $i): array => ['label' => $l, 'index' => (string)$i], $labels, array_keys($labels)));
+        return [
+            'id' => ['type' => 'SINGLE_LINE_TEXT', 'code' => 'id', 'required' => true, 'unique' => true],
+            'name' => ['type' => 'SINGLE_LINE_TEXT', 'code' => 'name', 'required' => true],
+            'name_kana' => ['type' => 'SINGLE_LINE_TEXT', 'code' => 'name_kana', 'required' => true],
+            'status' => ['type' => 'DROP_DOWN', 'code' => 'status', 'required' => true, 'options' => $options(self::GROUP_STATUSES)],
+            'rank' => ['type' => 'DROP_DOWN', 'code' => 'rank', 'required' => true, 'options' => $options(self::GROUP_RANKS)],
+            'founding_day' => ['type' => 'DATE', 'code' => 'founding_day', 'required' => false],
+            'mail' => ['type' => 'LINK', 'code' => 'mail', 'required' => true, 'unique' => true],
+            'belong' => ['type' => 'ORGANIZATION_SELECT', 'code' => 'belong', 'required' => true],
+            'org' => ['type' => 'ORGANIZATION_SELECT', 'code' => 'org', 'required' => true],
+        ];
+    }
+
+    private function knownOrgs(): array
+    {
+        $codes = $this->extraOrgs;
+        foreach ($this->groups as $g) {
+            $codes = array_merge($codes, $g['org'] ?? [$g['id']], $g['belong'] ?? []);
+        }
+        return array_values(array_unique($codes));
+    }
+
+    /** ID7 へ送られた値を確かめる（kintone の CB_VA01 の形でエラーを返す） */
+    private function groupErrors(array $record, ?int $selfIndex, bool $create): array
+    {
+        $errors = [];
+        $value = static fn(string $code): mixed => $record[$code]['value'] ?? null;
+        foreach (array_keys($this->groupFields()) as $code) {
+            $field = $this->groupFields()[$code];
+            if (!array_key_exists($code, $record) && !$create) {
+                continue;
+            }
+            $v = $value($code);
+            if (!empty($field['required']) && ($v === null || $v === '' || $v === [])) {
+                $errors['record.' . $code . '.value'] = ['messages' => ['必須です。']];
+                continue;
+            }
+            if (isset($field['options']) && $v !== null && $v !== '' && !in_array($v, array_keys($field['options']), true)) {
+                $errors['record.' . $code . '.value'] = ['messages' => ['"' . $v . '"は選択肢にありません。']];
+            }
+            if ($field['type'] === 'ORGANIZATION_SELECT') {
+                foreach ((array)$v as $i => $entity) {
+                    if (!in_array((string)($entity['code'] ?? ''), $this->knownOrgs(), true)) {
+                        $errors['record.' . $code . '.value[' . $i . '].code'] = ['messages' => ['組織が存在しません。']];
+                    }
+                }
+            }
+            if (!empty($field['unique']) && is_string($v) && $v !== '') {
+                foreach ($this->groups as $i => $g) {
+                    if ($i !== $selfIndex && (string)($g[$code] ?? '') === $v) {
+                        $errors['record.' . $code . '.value'] = ['messages' => ['値がほかのレコードと重複しています。']];
+                    }
+                }
+            }
+        }
+        return $errors;
+    }
+
+    private function applyGroupValues(array &$g, array $record): void
+    {
+        foreach ($record as $code => $field) {
+            $v = $field['value'] ?? null;
+            if ($code === 'belong' || $code === 'org') {
+                $g[$code] = array_map(static fn(array $e): string => (string)$e['code'], (array)$v);
+            } elseif (in_array($code, ['id', 'name', 'name_kana', 'status', 'rank', 'mail', 'founding_day'], true)) {
+                $g[$code] = (string)($v ?? '');
+            }
+        }
+        $g['updated_at'] = gmdate('Y-m-d\TH:i:s\Z');
+    }
+
+    private function groupApi(string $method, string $path, array $payload): array
+    {
+        if ($path === '/k/v1/app/form/fields.json') {
+            return ['status' => 200, 'body' => ['properties' => $this->groupFields()]];
+        }
+        if ($method === 'GET') {
+            $i = (int)$payload['id'] - 1;
+            return isset($this->groups[$i]) ? ['status' => 200, 'body' => ['record' => $this->exportGroup($this->groups[$i], $i)]] : ['status' => 404, 'body' => ['code' => 'GAIA_RE01', 'message' => 'not found']];
+        }
+        $record = (array)($payload['record'] ?? []);
+        if ($method === 'PUT') {
+            $i = (int)$payload['id'] - 1;
+            if (!isset($this->groups[$i])) {
+                return ['status' => 404, 'body' => ['code' => 'GAIA_RE01', 'message' => 'not found']];
+            }
+            if (isset($payload['revision']) && (int)$payload['revision'] !== -1 && (int)$payload['revision'] !== (int)($this->groups[$i]['revision'] ?? 1)) {
+                return ['status' => 409, 'body' => ['code' => 'GAIA_CO02', 'message' => 'revision mismatch']];
+            }
+            $errors = $this->groupErrors($record, $i, false);
+            if ($errors !== []) {
+                return ['status' => 400, 'body' => ['code' => 'CB_VA01', 'message' => '入力内容が正しくありません。', 'errors' => $errors]];
+            }
+            $this->groupWrites++;
+            $this->applyGroupValues($this->groups[$i], $record);
+            $this->groups[$i]['revision'] = (int)($this->groups[$i]['revision'] ?? 1) + 1;
+            return ['status' => 200, 'body' => ['revision' => (string)$this->groups[$i]['revision']]];
+        }
+        if ($method === 'POST') {
+            $errors = $this->groupErrors($record, null, true);
+            if ($errors !== []) {
+                return ['status' => 400, 'body' => ['code' => 'CB_VA01', 'message' => '入力内容が正しくありません。', 'errors' => $errors]];
+            }
+            $this->groupWrites++;
+            $g = ['revision' => 1];
+            $this->applyGroupValues($g, $record);
+            $this->groups[] = $g;
+            return ['status' => 200, 'body' => ['id' => (string)count($this->groups), 'revision' => '1']];
+        }
+        return ['status' => 400, 'body' => ['code' => 'CB_IL02', 'message' => 'unsupported']];
+    }
+
+    private function exportClubroom(array $r): array
+    {
+        return [
+            '$id' => ['value' => (string)$r['id']], '$revision' => ['value' => (string)$r['revision']],
+            'group_id' => ['value' => $r['group_id']], 'group_name' => ['value' => $r['group_name']],
+            'group_org' => ['value' => array_map(static fn(string $c): array => ['code' => $c, 'name' => $c], $r['group_org'])],
+        ];
+    }
+
+    private function clubroomApi(string $method, string $path, array $payload, int $tokens): array
+    {
+        if ($method === 'GET' && $path === '/k/v1/records.json') {
+            preg_match('/group_id = "([^"]+)"/', (string)($payload['query'] ?? ''), $m);
+            $out = [];
+            foreach ($this->clubRooms as $r) {
+                if ($r['group_id'] === ($m[1] ?? '')) {
+                    $out[] = $this->exportClubroom($r);
+                }
+            }
+            return ['status' => 200, 'body' => ['records' => $out]];
+        }
+        if ($method === 'PUT' && $path === '/k/v1/record.json') {
+            if ($tokens < 2 || !$this->lookupSourcesReadable) {
+                return ['status' => 403, 'body' => ['code' => 'GAIA_NO01', 'message' => 'lookup app token missing']];
+            }
+            foreach ($this->clubRooms as $k => $r) {
+                if ((int)$r['id'] !== (int)$payload['id']) {
+                    continue;
+                }
+                if (isset($payload['revision']) && (int)$payload['revision'] !== (int)$r['revision']) {
+                    return ['status' => 409, 'body' => ['code' => 'GAIA_CO02', 'message' => 'revision mismatch']];
+                }
+                $key = (string)($payload['record']['group_id']['value'] ?? $r['group_id']);
+                $group = array_values(array_filter($this->groups, static fn(array $g): bool => $g['id'] === $key))[0] ?? null;
+                if ($group === null) {
+                    return ['status' => 400, 'body' => ['code' => 'GAIA_LO04', 'message' => 'lookup failed']];
+                }
+                $this->clubroomWrites++;
+                $this->clubRooms[$k] = ['id' => $r['id'], 'revision' => $r['revision'] + 1, 'group_id' => $key, 'group_name' => $group['name'], 'group_org' => $group['org'] ?? [$group['id']]];
+                return ['status' => 200, 'body' => ['revision' => (string)($r['revision'] + 1)]];
+            }
+            return ['status' => 404, 'body' => ['code' => 'GAIA_RE01', 'message' => 'not found']];
         }
         return ['status' => 400, 'body' => ['code' => 'CB_IL02', 'message' => 'unsupported ' . $method . ' ' . $path]];
     }

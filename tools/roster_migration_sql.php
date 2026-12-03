@@ -7,6 +7,7 @@ declare(strict_types=1);
  *
  *   php tools/roster_migration_sql.php > apps/roster_core/migrations/001_roster_tables.sql
  *   php tools/roster_migration_sql.php 002 > apps/roster_core/migrations/002_roster_officer_sync.sql
+ *   php tools/roster_migration_sql.php 003 > apps/roster_core/migrations/003_roster_group_admin.sql
  *   php tools/roster_migration_sql.php --check   # すべての移行SQLとファイルの一致を確認
  */
 

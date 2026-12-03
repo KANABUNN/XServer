@@ -6,7 +6,7 @@ declare(strict_types=1);
  * 部員名簿テーブル定義（fitsc_forms）。
  *
  * apps/roster_core/migrations/*.sql はこの定義から `php tools/roster_migration_sql.php` で生成する。
- * 001 は第1段階、002 は第2段階（役員連動）の追加分。001 に過去データの書換えは含めない。
+ * 001 は第1段階、002 は第2段階（役員連動）、003 は第3段階（団体管理）の追加分。001 に過去データの書換えは含めない。
  */
 function roster_schema_migrations(): array
 {
@@ -28,6 +28,15 @@ function roster_schema_migrations(): array
                 '生成: php tools/roster_migration_sql.php 002 （apps/roster_core/schema.php が正）',
             ],
             'statements' => roster_schema_statements_002(),
+        ],
+        '003_roster_group_admin' => [
+            'header' => [
+                '部員名簿 第3段階（kintone管理サイトの団体管理で ID7 に保存する）の追加分',
+                '対象DB: fitsc_forms（001・002 を適用済みであること）',
+                '既存データは書き換えない。CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS のため再実行できる（MariaDB 10.0.2 以降）。',
+                '生成: php tools/roster_migration_sql.php 003 （apps/roster_core/schema.php が正）',
+            ],
+            'statements' => roster_schema_statements_003(),
         ],
     ];
 }
@@ -351,6 +360,38 @@ CREATE TABLE IF NOT EXISTS roster_officer_history (
 SQL,
         'roster_apply_attempts.step_key' => 'ALTER TABLE roster_apply_attempts ADD COLUMN IF NOT EXISTS step_key VARCHAR(32) DEFAULT NULL AFTER phase',
         'roster_apply_attempts.target_app_id' => 'ALTER TABLE roster_apply_attempts ADD COLUMN IF NOT EXISTS target_app_id INT UNSIGNED DEFAULT NULL AFTER step_key',
+    ];
+}
+
+/**
+ * 第3段階の追加分。
+ * - roster_group_changes: 団体管理で ID7 に保存した変更・登録と、部室（ID28）の取り直しの履歴
+ * - roster_group_verifications.revoked_at: 団体メール・活動状況を変えたときに、発行済みの確認コードと
+ *   確認済みのセッションを無効にした日時
+ */
+function roster_schema_statements_003(): array
+{
+    $engine = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+    return [
+        'roster_group_changes' => <<<SQL
+CREATE TABLE IF NOT EXISTS roster_group_changes (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    group_code VARCHAR(32) NOT NULL,
+    action VARCHAR(16) NOT NULL,
+    kintone_app_id INT UNSIGNED DEFAULT NULL,
+    kintone_record_id BIGINT UNSIGNED DEFAULT NULL,
+    revision_before INT UNSIGNED DEFAULT NULL,
+    revision_after INT UNSIGNED DEFAULT NULL,
+    changes_json LONGTEXT NOT NULL,
+    effects_json LONGTEXT DEFAULT NULL,
+    actor_login VARCHAR(190) DEFAULT NULL,
+    actor_name VARCHAR(190) DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_roster_group_changes_group (group_code, id)
+) {$engine}
+SQL,
+        'roster_group_verifications.revoked_at' => 'ALTER TABLE roster_group_verifications ADD COLUMN IF NOT EXISTS revoked_at DATETIME DEFAULT NULL AFTER verified_at',
     ];
 }
 
