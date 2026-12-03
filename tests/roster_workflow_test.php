@@ -158,6 +158,14 @@ $draft = roster_group_save_draft($form, 'CA056', '福工大謎解きサークル
 ]), 0);
 check($draft['rows'][0]['student_id'] === 'BM23001' && $draft['rows'][0]['role'] === '代表者' && $draft['rows'][0]['phone_number'] === '090-1234-5678', '学籍番号・電話番号を文字列のまま正規化し、先頭0を保持・役職を kintone の選択肢へ変換', $draft['rows'][0]);
 expect_roster_exception(fn() => roster_group_save_draft($form, 'CA056', 'x', [], 0), 'stale', '古い版の下書き保存は拒否（別画面の上書き防止）');
+// 先頭がかな（UTF-8 で E3 始まり）・末尾が「一」など（80 終わり）の氏名を、前後の空白除去で壊さない（本番試行で「ダミー太郎」が「??ミー太郎」になった）
+$names = ['ダミー太郎', '山田健一', 'さくら', '々木 一', 'ジョン スミス', 'Lee Min'];
+$cleaned = array_map(static fn(string $n): string => roster_clean_text($n, 100), $names);
+check($cleaned === $names, 'かな始まり・「一」終わりの氏名をそのまま保持する', $cleaned);
+check(roster_clean_text("\u{3000} 福岡\u{3000}太郎 \u{3000}", 100) === "福岡\u{3000}太郎" && roster_clean_text("工大\t\t花子\n", 100) === '工大 花子',
+    '前後の半角・全角空白は除き、途中の空白はそのまま（タブ・改行は半角空白1つ）', [roster_clean_text("\u{3000} 福岡\u{3000}太郎 \u{3000}", 100), roster_clean_text("工大\t\t花子\n", 100)]);
+$kanaRows = roster_normalize_rows(make_rows([['name' => 'ダミー 健一', 'student_id' => 'BM23009']]));
+check($kanaRows[0]['name'] === 'ダミー 健一', '名簿の行の氏名も壊さない', $kanaRows[0]['name']);
 $rowsV1 = make_rows([
     ['name' => '福岡 太郎', 'student_id' => 'BM23001', 'role' => '代表者', 'phone_number' => '090-1234-5678', 'uses_group_email' => true],
     ['name' => '工大 花子', 'student_id' => 'BM23002', 'role' => 'マネージャー', 'membership_status' => '入部', 'is_website_editor' => true],
