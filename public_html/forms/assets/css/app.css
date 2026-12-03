@@ -773,6 +773,8 @@ button.status-summary-card.is-active { border-color: color-mix(in srgb, var(--to
 .rs-count--warn { background: var(--warning-soft); border-color: var(--warning-line); }
 .rs-count--warn strong { color: var(--warning); }
 .rs-table-wrap { max-height: none; }
+/* 部員が増えても上へ戻らずに追加できるよう、追加ボタンは一覧の直下に置く */
+.rs-add-row { display: flex; justify-content: flex-start; margin-top: -4px; }
 .rs-table { table-layout: fixed; width: 100%; min-width: 740px; }
 .rs-table th { font-size: var(--fs-xs); line-height: 1.3; padding-left: 6px; padding-right: 6px; }
 .rs-table th .req { margin-left: 3px; }

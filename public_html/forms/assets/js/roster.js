@@ -3,6 +3,7 @@
    - 団体確認（ID7 の団体メールへ確認コード）→ 名簿の編集 → 提出前の確認 → 提出
    - 下書きはサーバーに保存する（個人情報をブラウザに残さない）
    - 提出しても kintone へは書き込まれない。総合管理事務局が確認・accept した内容だけが反映される。
+   - 団体には kintone や反映の状況を見せない。状態は「確認中」「承認済み」「差し戻し」だけを表示する。
    public.js から FitscRoster.mount(host, form) で呼ばれる。common.js の apiGet / apiPost を使う。
    ===================================================================== */
 (function () {
@@ -279,21 +280,15 @@
   function statusPanelHtml(app) {
     const c = app.state.case;
     if (!c || !c.latest_revision_number) {
-      return `<div class="alert alert--neutral rs-note">${icon('info')}<div class="alert__body">まだ提出していません。kintoneに登録済みの名簿を読み込むか、部員を追加して入力してください。</div></div>`;
+      return `<div class="alert alert--neutral rs-note">${icon('info')}<div class="alert__body">まだ提出していません。「既存の部員名簿から部員一覧を取得」を押すか、部員を追加して入力してください。</div></div>`;
     }
     const latest = app.state.latest;
     const returnReason = latest && latest.review_state === 'returned' ? (latest.reviews || []).slice(-1)[0] : null;
-    let applyNote = '';
-    if (c.apply_state === 'queued') applyNote = '承認されました。kintoneの部員名簿へ自動で反映されるまでお待ちください（数分〜十数分）。';
-    else if (c.apply_state === 'running') applyNote = 'kintoneの部員名簿へ反映しています。';
-    else if (c.apply_state === 'applied') applyNote = `第${esc(c.last_applied_revision_number)}版の内容がkintoneの部員名簿に反映されました（${esc(c.last_applied_at)}）。`;
-    else if (['failed', 'conflict', 'unknown'].includes(c.apply_state)) applyNote = '承認後の反映処理で確認が必要になりました。総合管理事務局が対応しています。';
     return `
       <div class="rs-status">
         <div class="cluster">
           <span class="text-subtle text-sm">第${esc(c.latest_revision_number)}版</span>
           ${badge(c.review_label, stateTone(c.review_state))}
-          ${c.review_state === 'accepted' || c.apply_state !== 'not_applicable' ? badge(c.apply_label, stateTone(c.apply_state)) : ''}
         </div>
         ${returnReason ? `
           <div class="alert alert--warning" role="status">
@@ -304,9 +299,8 @@
               <p class="small-note">内容を修正して、もう一度提出してください。</p>
             </div>
           </div>` : ''}
-        ${applyNote ? `<p class="small-note">${icon('info', 'ico--sm')}${applyNote}</p>` : ''}
-        ${c.submit_blocked ? `<div class="alert alert--info">${icon('clock')}<div class="alert__body">前回承認された名簿を反映中のため、反映が終わるまで新しい提出はできません。下書きの保存はできます。</div></div>` : ''}
-        ${c.pending_acceptance ? `<p class="small-note text-warning">${icon('alert-triangle', 'ico--sm')}いま新しく提出すると、承認済み・反映待ちの第${esc(c.latest_revision_number)}版は反映されず、新しい提出が確認待ちになります。</p>` : ''}
+        ${c.submit_blocked ? `<div class="alert alert--info">${icon('clock')}<div class="alert__body">前回の提出を処理中のため、しばらく新しい提出はできません。下書きの保存はできます。</div></div>` : ''}
+        ${c.pending_acceptance ? `<p class="small-note text-warning">${icon('alert-triangle', 'ico--sm')}第${esc(c.latest_revision_number)}版は承認済みです。いま新しく提出すると、第${esc(c.latest_revision_number)}版に代わって新しい提出を確認します。</p>` : ''}
       </div>`;
   }
 
@@ -621,15 +615,14 @@
       <section class="rs-section">
         <div class="rs-toolbar">
           <div class="cluster">
-            <button type="button" class="btn" data-rs="load-kintone">${icon('download')}kintoneの名簿を読み込む</button>
-            <button type="button" class="btn" data-rs="add-row">${icon('plus')}部員を追加</button>
+            <button type="button" class="btn" data-rs="load-kintone">${icon('download')}既存の部員名簿から部員一覧を取得</button>
             <button type="button" class="btn btn--ghost" data-rs="sort">${icon('list')}役職順に並べる</button>
           </div>
           <div data-rs="counts">${countsHtml(app.rows, app)}</div>
         </div>
         <p class="small-note">${base && base.loaded
-          ? `${icon('cloud', 'ico--sm')}kintoneの名簿（${esc(base.fetched_at)} 読込・${esc(base.row_count)}名）をもとに編集しています。登録済みの部員は削除できません。卒部・退部した部員は「状態」を変更してください。`
-          : `${icon('info', 'ico--sm')}kintoneの名簿は読み込んでいません。登録済みの部員がいる場合は、先に「kintoneの名簿を読み込む」を押すと二重登録を防げます。`}
+          ? `${icon('cloud', 'ico--sm')}既存の部員名簿（${esc(base.fetched_at)} 取得・${esc(base.row_count)}名）をもとに編集しています。登録済みの部員は削除できません。卒部・退部した部員は「状態」を変更してください。`
+          : `${icon('info', 'ico--sm')}既存の部員名簿は取得していません。登録済みの部員がいる場合は、先に「既存の部員名簿から部員一覧を取得」を押すと二重登録を防げます。`}
           電話番号の必須：${esc(phoneRule)}。</p>
         <div class="table-wrap rs-table-wrap">
           <table class="table table--compact rs-table" data-rs="table">
@@ -640,7 +633,8 @@
             <tbody data-rs="tbody"></tbody>
           </table>
         </div>
-        <div data-rs="empty" class="empty"${app.rows.length ? ' hidden' : ''}><span class="empty__icon">${icon('users')}</span><span>部員がまだいません。「部員を追加」またはkintoneの名簿の読み込みから始めてください。</span></div>
+        <div data-rs="empty" class="empty"${app.rows.length ? ' hidden' : ''}><span class="empty__icon">${icon('users')}</span><span>部員がまだいません。「部員を追加」または「既存の部員名簿から部員一覧を取得」から始めてください。</span></div>
+        <div class="rs-add-row"><button type="button" class="btn" data-rs="add-row">${icon('plus')}部員を追加</button></div>
         ${officerEnabled(app) ? '<div class="rs-officers" data-rs="officers"></div>' : ''}
         <div class="fp-submit rs-submit">
           <div class="fp-submit__status"><span class="fp-saved" data-rs="save-status">${saveStatusText(app)}</span></div>
@@ -676,7 +670,7 @@
     const errorText = Object.values(errors).join(' ');
     return `
       <tr data-key="${esc(row.key)}" class="${errorText ? 'is-invalid' : ''}">
-        <td class="rs-col-no num" data-label="No.">${index + 1}${fromKintone ? `<span class="rs-origin" title="kintoneに登録済みの部員">${icon('cloud', 'ico--sm')}</span>` : ''}</td>
+        <td class="rs-col-no num" data-label="No.">${index + 1}${fromKintone ? `<span class="rs-origin" title="既存の部員名簿に登録済みの部員">${icon('cloud', 'ico--sm')}</span>` : ''}</td>
         <td data-label="状態"><select data-f="membership_status"${invalid('membership_status')} aria-label="${index + 1}行目の状態">
           <option value="">選択</option>${statuses.map((s) => `<option${s === row.membership_status ? ' selected' : ''}>${esc(s)}</option>`).join('')}
         </select></td>
@@ -808,9 +802,9 @@
       const button = event.currentTarget;
       if (app.rows.length) {
         const ok = await UI.confirm({
-          title: 'kintoneの名簿を読み込みますか？',
-          message: '現在の下書きの内容は、kintoneに登録されている名簿で置き換わります。',
-          okText: '読み込む',
+          title: '既存の部員名簿から部員一覧を取得しますか？',
+          message: '現在の下書きの内容は、登録済みの部員名簿で置き換わります。',
+          okText: '取得する',
           tone: 'warning',
         });
         if (!ok) return;
@@ -820,13 +814,13 @@
       button.disabled = true;
       try {
         const result = await call(app, 'load_kintone', { draft_version: app.draftVersion });
-        if (!result.ok) { handleApiFailure(app, result, '名簿を読み込めませんでした'); return; }
-        toast('', { type: 'success', title: `kintoneの名簿を読み込みました（${result.rows.length}名）`, duration: 3000 });
+        if (!result.ok) { handleApiFailure(app, result, '部員一覧を取得できませんでした'); return; }
+        toast('', { type: 'success', title: `既存の部員名簿から${result.rows.length}名を取得しました`, duration: 3000 });
         await load(app);
         const unset = app.rows.filter((r) => !r.membership_status).length;
         if (unset) toast(`${unset}名の「状態」が未設定です。提出前に選択してください。`, { type: 'warning', title: '状態を選んでください', duration: 8000 });
       } catch (error) {
-        toast(describeApiError(error).message, { type: 'error', title: '名簿を読み込めませんでした' });
+        toast(describeApiError(error).message, { type: 'error', title: '部員一覧を取得できませんでした' });
       } finally {
         if (document.contains(button)) { button.classList.remove('is-loading'); button.disabled = false; }
       }
@@ -884,7 +878,7 @@
         ${warnings.length ? `<div class="alert alert--warning">${icon('alert-triangle')}<div class="alert__body"><ul class="rs-msg-list">${warnings.map((w) => `<li>${esc(w.message)}</li>`).join('')}</ul></div></div>` : ''}
         ${countsHtml(p.rows, app)}
         <div class="rs-diff-summary">
-          ${p.base && p.base.loaded ? `<span>kintoneの名簿（${esc(p.base.fetched_at)} 読込）との違い：</span>` : '<span>kintoneの名簿を読み込んでいないため、すべて新規として表示しています：</span>'}
+          ${p.base && p.base.loaded ? `<span>既存の部員名簿（${esc(p.base.fetched_at)} 取得）との違い：</span>` : '<span>既存の部員名簿を取得していないため、すべて新規として表示しています：</span>'}
           <span class="chip">追加 ${sum.added || 0}</span><span class="chip">変更 ${sum.changed || 0}</span>
           <span class="chip">うち状態変更 ${sum.status_changed || 0}</span>${sum.student_id_corrected ? `<span class="chip">学籍番号の訂正 ${sum.student_id_corrected}</span>` : ''}
           ${sum.kept ? `<span class="chip">提出に含まれない登録済み部員 ${sum.kept}（削除されません）</span>` : ''}
@@ -899,14 +893,14 @@
                 <td>${e.kind === 'added' ? `${esc(e.status)}・${esc(e.role_label)}` : e.changes.map((c) => `<div>${esc(c.label)}：<span class="text-subtle">${esc(c.from)}</span> → <strong>${esc(c.to)}</strong></div>`).join('')}</td></tr>`).join('')}
               </tbody>
             </table>
-          </div>` : '<p class="small-note">kintoneの名簿から変更はありません。</p>'}
-        ${p.diff?.kept?.length ? `<details><summary>提出に含まれない登録済みの部員（${p.diff.kept.length}名・kintoneにはそのまま残ります）</summary><ul class="rs-msg-list">${p.diff.kept.map((k) => `<li>${esc(k.name)} <span class="mono">${esc(k.student_id)}</span> ${esc(k.status || '')}</li>`).join('')}</ul></details>` : ''}
-        ${p.officers ? `<div class="stack stack--sm"><h3 class="rs-section__title">${icon('shield')}役員の割り当て</h3>${officerSummaryHtml(p.officers)}<p class="small-note">役員の情報は、総合管理事務局が登録者・役員台帳と照合して確認します。</p></div>` : ''}
+          </div>` : '<p class="small-note">既存の部員名簿から変更はありません。</p>'}
+        ${p.diff?.kept?.length ? `<details><summary>提出に含まれない登録済みの部員（${p.diff.kept.length}名・名簿にはそのまま残ります）</summary><ul class="rs-msg-list">${p.diff.kept.map((k) => `<li>${esc(k.name)} <span class="mono">${esc(k.student_id)}</span> ${esc(k.status || '')}</li>`).join('')}</ul></details>` : ''}
+        ${p.officers ? `<div class="stack stack--sm"><h3 class="rs-section__title">${icon('shield')}役員の割り当て</h3>${officerSummaryHtml(p.officers)}<p class="small-note">役員の情報は、総合管理事務局が確認します。</p></div>` : ''}
         <label class="field rs-submitter">
           <span class="field__label">提出者の氏名<span class="req">必須</span></span>
           <input type="text" name="submitter_name" maxlength="100" autocomplete="name" placeholder="例：福岡 太郎（部長）">
         </label>
-        <div class="alert alert--neutral">${icon('info')}<div class="alert__body">提出しても、すぐにはkintoneへ反映されません。総合管理事務局が内容を確認して承認（accept）した後に、自動で反映されます。内容に問題があれば理由を添えて差し戻されます。</div></div>
+        <div class="alert alert--neutral">${icon('info')}<div class="alert__body">提出した内容は、総合管理事務局が確認して承認します。内容に問題があれば、理由を添えて差し戻されます。</div></div>
         <div class="fp-submit rs-submit">
           <div class="fp-submit__status"></div>
           <div class="fp-submit__actions">
@@ -948,7 +942,7 @@
           <span class="fp-state__icon fp-state__icon--check"><svg viewBox="0 0 52 52" class="fp-check" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="m15 27 7.5 7.5L37 19"/></svg></span>
           <h2>第${esc(result.revision_number)}版を提出しました</h2>
           <p class="allow-select">${esc(result.message)}</p>
-          <p class="small-note">承認後にkintoneの部員名簿へ自動で反映されます。状況はこの画面でいつでも確認できます。</p>
+          <p class="small-note">確認中・承認済み・差し戻しの状況は、この画面でいつでも確認できます。</p>
           <div class="cluster" style="justify-content:center"><button type="button" class="btn" data-rs="reload">${icon('history')}提出状況を見る</button></div>
         </div>`;
       app.host.querySelector('#rs-success')?.focus({ preventScroll: true });

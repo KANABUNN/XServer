@@ -170,7 +170,9 @@ $rec = array_values(array_filter($fake['records'], fn($x) => $x['group_id'] === 
 $names = array_map(fn($row) => $row['values']['name'] . ':' . $row['values']['membership_status'] . ':' . $row['values']['role_name'], $rec['list'] ?? []);
 ok(count($fake['records']) === 1 && in_array('福岡 太郎:在籍:主将', $names, true) && in_array('博多 次郎:卒部:', $names, true) && in_array('新入 一郎:入部:', $names, true), 'kintone（模擬）の同じレコードが更新され、職名を保持', $names);
 $groupState = $group->request('GET', '/forms/api/roster.php?action=state&form_id=' . $formId)['json'];
-ok(($groupState['case']['apply_state'] ?? '') === 'applied', '団体の画面にも反映済みと表示される', $groupState['case'] ?? null);
+ok(($groupState['case']['review_label'] ?? '') === '承認済み', '団体の画面では「承認済み」と表示される', $groupState['case'] ?? null);
+ok(!array_key_exists('apply_state', $groupState['case'] ?? []) && !array_key_exists('apply_label', $groupState['case'] ?? []) && !array_key_exists('last_applied_at', $groupState['case'] ?? []), '団体には kintone への書込みの状況を返さない', array_keys($groupState['case'] ?? []));
+ok(!str_contains(json_encode($groupState, JSON_UNESCAPED_UNICODE), '反映'), '団体向けの状態に「反映」の語が出ない');
 
 echo "\n{$passes} passed, {$fails} failed\n";
 exit($fails > 0 ? 1 : 0);
