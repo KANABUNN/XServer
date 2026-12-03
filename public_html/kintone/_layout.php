@@ -56,6 +56,7 @@ function kintone_nav_items(array $user): array
         ['href' => 'index.php', 'label' => 'ダッシュボード', 'icon' => 'dashboard', 'section' => '', 'show' => true],
         ['href' => 'roster.php', 'label' => '名簿の提出・承認', 'icon' => 'users', 'section' => '部員名簿（Forms 提出）', 'show' => true],
         ['href' => 'roster_settings.php', 'label' => '反映・接続の確認', 'icon' => 'gauge', 'section' => '部員名簿（Forms 提出）', 'show' => true],
+        ['href' => 'groups.php', 'label' => '団体管理', 'icon' => 'building', 'section' => '団体（ID7）', 'show' => true],
         ['href' => 'logs.php', 'label' => 'ログ', 'icon' => 'history', 'section' => 'データ', 'show' => true],
         ['href' => 'settings.php', 'label' => 'アプリ設定', 'icon' => 'settings', 'section' => '設定', 'show' => $isAdmin],
     ];
@@ -70,6 +71,9 @@ function kintone_page_header(string $title, array $user, array $opts = []): void
     $current = basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) ?: 'index.php';
     if ($current === 'roster_detail.php') {
         $current = 'roster.php';
+    }
+    if ($current === 'group_detail.php') {
+        $current = 'groups.php';
     }
     $displayName = (string)($user['display_name'] ?? $user['login_id'] ?? '');
     $subtitle = (string)($opts['subtitle'] ?? '');

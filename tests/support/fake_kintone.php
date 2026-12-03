@@ -133,10 +133,17 @@ final class FakeKintone
         }
         if ($method === 'GET' && $path === '/k/v1/records.json' && (int)$payload['app'] === 7) {
             $records = array_map(fn(array $g, int $i): array => [
-                '$id' => ['value' => (string)($i + 1)], '$revision' => ['value' => '1'],
+                '$id' => ['value' => (string)($i + 1)], '$revision' => ['value' => (string)($g['revision'] ?? 1)],
                 'id' => ['value' => $g['id']], 'name' => ['value' => $g['name']], 'rank' => ['value' => $g['rank']],
                 'status' => ['value' => $g['status']], 'mail' => ['value' => $g['mail']],
                 'org' => ['value' => array_map(static fn(string $c): array => ['code' => $c, 'name' => $c], $g['org'] ?? [$g['id']])],
+                // 団体管理（第3段階）で表示する項目
+                'name_kana' => ['value' => $g['name_kana'] ?? ''],
+                'belong' => ['value' => array_map(static fn(string $c): array => ['code' => $c, 'name' => $c . 'の所属'], $g['belong'] ?? [])],
+                'founding_day' => ['value' => $g['founding_day'] ?? ''],
+                '文字列__1行__2' => ['value' => $g['founder_name'] ?? ''],
+                '文字列__1行__3' => ['value' => $g['founder_student_id'] ?? ''],
+                'updated_at' => ['value' => $g['updated_at'] ?? '2026-04-01T00:00:00Z'],
             ], $this->groups, array_keys($this->groups));
             return ['status' => 200, 'body' => ['records' => str_contains((string)$payload['query'], 'offset 0') ? $records : []]];
         }

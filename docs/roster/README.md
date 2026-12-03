@@ -9,7 +9,7 @@
 - 顧問承諾書・クラブハウス部屋鍵保有者登録書は従来どおり書類で提出（今回は対象外）。
 - 役員の人物情報（ID22）・役員台帳（ID21）への連動は第2段階（下記「第2段階の拡張点」）。画面にも「役員台帳へ反映済み」とは表示しない。
 
-関連文書: [setup.md](setup.md)（導入手順・設定例・kintone の設定）／[runbook.md](runbook.md)（運用・障害対応）／[verification.md](verification.md)（検証結果）
+関連文書: [setup.md](setup.md)（導入手順・設定例・kintone の設定）／[runbook.md](runbook.md)（運用・障害対応）／[verification.md](verification.md)（検証結果）／[phase2.md](phase2.md)（第2段階：役員連動）／[phase3.md](phase3.md)（第3段階：団体管理）
 
 ## 全体の流れ
 
