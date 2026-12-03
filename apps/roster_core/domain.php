@@ -166,8 +166,10 @@ function roster_clean_text(mixed $value, int $max): string
 {
     $text = is_scalar($value) ? (string)$value : '';
     $text = preg_replace('/[\x00-\x1F\x7F]/u', ' ', $text) ?? '';
-    $text = trim(preg_replace('/[ \t]+/u', ' ', $text) ?? '');
-    $text = trim($text, " \u{3000}");
+    $text = preg_replace('/[ \t]+/u', ' ', $text) ?? '';
+    // 前後の半角・全角空白を文字単位で除く。trim() の第2引数はバイト単位のため、全角空白（E3 80 80）を渡すと
+    // 「ダ」（E3 83 80）の先頭バイトや「一」（E4 B8 80）の末尾バイトまで削れ、氏名が「??ミー太郎」「山田健?」に化ける。
+    $text = preg_replace('/\A[ \x{3000}]+|[ \x{3000}]+\z/u', '', $text) ?? '';
     return mb_substr($text, 0, $max, 'UTF-8');
 }
 
