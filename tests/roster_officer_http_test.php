@@ -81,38 +81,35 @@ echo "\n# 団体（Forms）\n";
 $group = new Client($base);
 preg_match('/name="csrf-token" content="([^"]+)"/', $group->request('GET', '/forms/')['body'], $m);
 $csrf = html_entity_decode($m[1] ?? '');
-$slots = ['representative' => 'BM23001', 'deputy_representative_1' => 'BM22003', 'accountant' => 'BM23002', 'general_affairs_1' => 'BM26001'];
-$r = $group->json('/forms/api/roster.php', ['action' => 'preview', 'form_id' => $formId, 'rows' => [], 'officers' => ['slots' => $slots], 'csrf_token' => $csrf]);
+$r = $group->json('/forms/api/roster.php', ['action' => 'preview', 'form_id' => $formId, 'rows' => [], 'csrf_token' => $csrf]);
 ok($r['status'] === 401, '団体確認前は役員情報を扱えない', $r['status']);
 $group->json('/forms/api/roster.php', ['action' => 'request_code', 'form_id' => $formId, 'group_code' => 'CA056', 'csrf_token' => $csrf]);
 $group->json('/forms/api/roster.php', ['action' => 'verify_code', 'form_id' => $formId, 'code' => latest_code($storageDir), 'csrf_token' => $csrf]);
 $state = $group->request('GET', '/forms/api/roster.php?action=state&form_id=' . $formId)['json'];
-ok(($state['settings']['officer_sync'] ?? false) === true && count($state['options']['officer_slots'] ?? []) === 9, '団体の画面に役員枠の定義が渡る');
+ok(($state['settings']['officer_sync'] ?? false) === true && ($state['options']['role_limits']['総務'] ?? 0) === 3 && ($state['options']['required_roles'] ?? []) === ['代表者', '副代表者', '会計長'], '団体の画面に役職の上限と必須の役職が渡る', $state['options'] ?? null);
 ok(!str_contains(json_encode($state, JSON_UNESCAPED_UNICODE), 'registered@bene.fit.ac.jp'), '団体の画面に ID22 の登録内容を返さない');
+// 姓・名は別欄、役職はチェック。役員台帳の枠はチェックから決まる
 $rows = [
-    ['key' => 'a', 'membership_status' => '在籍', 'name' => '福岡 太郎', 'student_id' => 'BM23001', 'role' => '部長・主将', 'phone_number' => '090-1234-5678'],
-    ['key' => 'b', 'membership_status' => '在籍', 'name' => '工大 花子', 'student_id' => 'BM23002', 'role' => '会計長', 'phone_number' => '080-1111-2222'],
-    ['key' => 'c', 'membership_status' => '在籍', 'name' => '新入 一郎', 'student_id' => 'BM26001', 'role' => '総務', 'phone_number' => '080-3333-4444'],
-    ['key' => 'd', 'membership_status' => '在籍', 'name' => '博多 次郎', 'student_id' => 'BM22003', 'role' => '副部長', 'phone_number' => '080-5555-6666'],
-    ['key' => 'e', 'membership_status' => '入部', 'name' => '平 部員', 'student_id' => 'BM26002', 'role' => '', 'phone_number' => ''],
+    ['key' => 'a', 'membership_status' => '在籍', 'family_name' => '福岡', 'personal_name' => '太郎', 'student_id' => 'BM23001', 'roles' => ['代表者'], 'phone_number' => '090-1234-5678'],
+    ['key' => 'b', 'membership_status' => '在籍', 'family_name' => '工大', 'personal_name' => '花子', 'student_id' => 'BM23002', 'roles' => ['会計長'], 'phone_number' => '080-1111-2222'],
+    ['key' => 'c', 'membership_status' => '在籍', 'family_name' => '新入', 'personal_name' => '一郎', 'student_id' => 'BM26001', 'roles' => ['総務'], 'phone_number' => '080-3333-4444'],
+    ['key' => 'd', 'membership_status' => '在籍', 'family_name' => '博多', 'personal_name' => '次郎', 'student_id' => 'BM22003', 'roles' => ['副代表者'], 'phone_number' => '080-5555-6666'],
+    ['key' => 'e', 'membership_status' => '入部', 'family_name' => '平', 'personal_name' => '部員', 'student_id' => 'BM26002', 'roles' => [], 'phone_number' => ''],
 ];
-$person = static fn(string $sid, string $family, string $given, string $mail, string $depend = '情報工学科'): array => ['student_id' => $sid, 'family_name' => $family, 'personal_name' => $given, 'mail' => $mail, 'depend' => $depend, 'type' => '大学 学生', 'org_depend_state' => '無'];
-$officers = ['slots' => $slots, 'people' => [
-    $person('BM23001', '福岡', '太郎', 'registered@bene.fit.ac.jp'),
-    $person('BM23002', '工大', '花子', 'hanako@bene.fit.ac.jp', '電気工学科'),
-    $person('BM26001', '新入', '一郎', 'bm26001@bene.fit.ac.jp'),
-    $person('BM22003', '博多', '次郎', 'bm22003@bene.fit.ac.jp'),
-]];
-$short = $group->json('/forms/api/roster.php', ['action' => 'preview', 'form_id' => $formId, 'rows' => array_slice($rows, 0, 4), 'officers' => $officers, 'csrf_token' => $csrf])['json'];
+$short = $group->json('/forms/api/roster.php', ['action' => 'preview', 'form_id' => $formId, 'rows' => array_slice($rows, 0, 4), 'csrf_token' => $csrf])['json'];
 ok(str_contains(json_encode($short['validation']['errors'] ?? [], JSON_UNESCAPED_UNICODE), '5人以上必要'), '入部・在籍が5人未満なら人数不足を表示', $short['validation'] ?? $short);
-$vacant = $officers;
-$vacant['slots']['deputy_representative_1'] = '';
-$noDeputy = $group->json('/forms/api/roster.php', ['action' => 'preview', 'form_id' => $formId, 'rows' => $rows, 'officers' => $vacant, 'csrf_token' => $csrf])['json'];
-ok(str_contains(json_encode($noDeputy['validation']['errors'] ?? [], JSON_UNESCAPED_UNICODE), '副代表者1が空席'), '必須の役職の空席を表示', $noDeputy['validation'] ?? $noDeputy);
-$preview = $group->json('/forms/api/roster.php', ['action' => 'preview', 'form_id' => $formId, 'rows' => $rows, 'officers' => $officers, 'csrf_token' => $csrf])['json'];
-ok(($preview['validation']['errors'] ?? null) === [] && ($preview['officers'][0]['name'] ?? '') === '福岡 太郎', '提出前の確認で役員の割り当てを検証・表示', $preview['validation'] ?? $preview);
-$r = $group->json('/forms/api/roster.php', ['action' => 'submit', 'form_id' => $formId, 'rows' => $rows, 'officers' => $officers, 'draft_version' => (int)$state['draft']['draft_version'], 'submitter_name' => '福岡 太郎', 'csrf_token' => $csrf]);
-ok(($r['json']['ok'] ?? false) === true, '役員情報を付けて提出できる', $r['json']);
+$vacant = $rows;
+$vacant[3]['roles'] = [];
+$noDeputy = $group->json('/forms/api/roster.php', ['action' => 'preview', 'form_id' => $formId, 'rows' => $vacant, 'csrf_token' => $csrf])['json'];
+ok(str_contains(json_encode($noDeputy['validation']['errors'] ?? [], JSON_UNESCAPED_UNICODE), '役職「副部長・副主将」のチェックを入れてください'), '必須の役職にチェックがなければ表示', $noDeputy['validation'] ?? $noDeputy);
+$doubled = $rows;
+$doubled[1]['roles'] = ['代表者'];
+$tooMany = $group->json('/forms/api/roster.php', ['action' => 'preview', 'form_id' => $formId, 'rows' => $doubled, 'csrf_token' => $csrf])['json'];
+ok(str_contains(json_encode($tooMany['validation']['errors'] ?? [], JSON_UNESCAPED_UNICODE), '部長・主将は1人までです'), '上限を超えるチェックはサーバーでも拒否', $tooMany['validation'] ?? $tooMany);
+$preview = $group->json('/forms/api/roster.php', ['action' => 'preview', 'form_id' => $formId, 'rows' => $rows, 'csrf_token' => $csrf])['json'];
+ok(($preview['validation']['errors'] ?? null) === [] && ($preview['officers'][0]['name'] ?? '') === '福岡　太郎', '提出前の確認で、チェックから決まった役員を検証・表示', $preview['validation'] ?? $preview);
+$r = $group->json('/forms/api/roster.php', ['action' => 'submit', 'form_id' => $formId, 'rows' => $rows, 'draft_version' => (int)$state['draft']['draft_version'], 'submitter_name' => '福岡 太郎', 'csrf_token' => $csrf]);
+ok(($r['json']['ok'] ?? false) === true, '役職のチェックを付けて提出できる', $r['json']);
 
 echo "\n# 担当者（kintone管理サイト）\n";
 $caseId = (int)(new PDO('mysql:host=127.0.0.1;port=33306;dbname=fitsc_forms;charset=utf8mb4', 'root', 'roster-test-root'))->query("SELECT id FROM roster_cases WHERE group_code = 'CA056' AND form_id = " . $formId)->fetchColumn();
@@ -184,7 +181,7 @@ $orgDb = new PDO('mysql:host=127.0.0.1;port=33306;dbname=fitsc_org;charset=utf8m
 $auditCount = static fn(): int => (int)$orgDb->query("SELECT COUNT(*) FROM kintone_audit_logs WHERE action = 'kintone.roster.officer_target_bulk'")->fetchColumn();
 $auditBefore = $auditCount();
 $state = $group->request('GET', '/forms/api/roster.php?action=state&form_id=' . $formId)['json'];
-$r = $group->json('/forms/api/roster.php', ['action' => 'submit', 'form_id' => $formId, 'rows' => $rows, 'officers' => $officers, 'draft_version' => (int)($state['draft']['draft_version'] ?? 0), 'submitter_name' => '福岡 太郎', 'csrf_token' => $csrf]);
+$r = $group->json('/forms/api/roster.php', ['action' => 'submit', 'form_id' => $formId, 'rows' => $rows, 'draft_version' => (int)($state['draft']['draft_version'] ?? 0), 'submitter_name' => '福岡 太郎', 'csrf_token' => $csrf]);
 ok(($r['json']['ok'] ?? false) === true, '同じ内容の第2版を提出できる', $r['json']);
 $detail = $operator->request('GET', '/kintone/roster_detail.php?case_id=' . $caseId)['body'];
 preg_match('/name="officer_fingerprint" value="([0-9a-f]*)"/', $detail, $fp);

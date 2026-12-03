@@ -113,7 +113,7 @@ ok(($r['json']['ok'] ?? false) && count($r['json']['rows']) === 3, 'kintone の�
 $rows = $r['json']['rows'];
 $rows[1]['membership_status'] = '在籍';
 $rows[2]['membership_status'] = '卒部';
-$rows[] = ['key' => 'n1', 'kintone_row_id' => '99999', 'membership_status' => '入部', 'name' => '新入 一郎', 'student_id' => 'bm26001', 'role' => '役職なし', 'phone_number' => '', 'uses_group_email' => false, 'is_website_editor' => true];
+$rows[] = ['key' => 'n1', 'kintone_row_id' => '99999', 'membership_status' => '入部', 'family_name' => '新入', 'personal_name' => '一郎', 'student_id' => 'bm26001', 'roles' => [], 'phone_number' => '', 'uses_group_email' => false, 'is_website_editor' => true];
 $r = $group->json('/forms/api/roster.php', ['action' => 'save_draft', 'form_id' => $formId, 'rows' => $rows, 'draft_version' => (int)$r['json']['draft_version'], 'csrf_token' => $csrf]);
 ok(($r['json']['ok'] ?? false) === true, '下書きをサーバーに保存', $r['json']);
 $version = (int)$r['json']['draft_version'];
@@ -168,7 +168,7 @@ ok(str_contains($after, '処理しました：反映済み'), '「今すぐ処�
 $fake = json_decode((string)file_get_contents(getenv('FITSC_ROSTER_FAKE_STATE') ?: ($storageDir . '/../fake_kintone.json')), true);
 $rec = array_values(array_filter($fake['records'], fn($x) => $x['group_id'] === 'CA056'))[0] ?? null;
 $names = array_map(fn($row) => $row['values']['name'] . ':' . $row['values']['membership_status'] . ':' . $row['values']['role_name'], $rec['list'] ?? []);
-ok(count($fake['records']) === 1 && in_array('福岡 太郎:在籍:主将', $names, true) && in_array('博多 次郎:卒部:', $names, true) && in_array('新入 一郎:入部:', $names, true), 'kintone（模擬）の同じレコードが更新され、職名を保持', $names);
+ok(count($fake['records']) === 1 && in_array('福岡 太郎:在籍:主将', $names, true) && in_array('博多 次郎:卒部:', $names, true) && in_array('新入　一郎:入部:', $names, true), 'kintone（模擬）の同じレコードが更新され、職名を保持', $names);
 $groupState = $group->request('GET', '/forms/api/roster.php?action=state&form_id=' . $formId)['json'];
 ok(($groupState['case']['review_label'] ?? '') === '承認済み', '団体の画面では「承認済み」と表示される', $groupState['case'] ?? null);
 ok(!array_key_exists('apply_state', $groupState['case'] ?? []) && !array_key_exists('apply_label', $groupState['case'] ?? []) && !array_key_exists('last_applied_at', $groupState['case'] ?? []), '団体には kintone への書込みの状況を返さない', array_keys($groupState['case'] ?? []));

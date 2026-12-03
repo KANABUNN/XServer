@@ -72,6 +72,15 @@ function roster_default_config(): array
             'student_types' => ['大学 学生', '短期大学部 学生', '大学院 学生'],
             'person_mail_domains' => ['bene.fit.ac.jp', 'fit.ac.jp'],
             'org_depend_states' => ['有', '無'],
+            // 執行・議会組織への所属（ID22 org_depend_state）は、この記号で始まる団体の部員名簿（ID20）に
+            // 入部・在籍で載っている人を「有」、それ以外を「無」とする（団体には入力させない）
+            'org_depend_group_prefix' => 'EA',
+            // 役員の学籍番号から登録者（ID22）の所属・学生区分・メールを決める規則（roster_student_profile()）
+            'student_id_rules' => [
+                'mail_domain' => 'bene.fit.ac.jp',
+                'undergraduate_mail_prefix' => 's', // 学部・短大生: s＋学籍番号（小文字）
+                'graduate_mail_prefix' => 'm',      // 大学院生: m＋学籍番号（小文字）
+            ],
             'min_active_members' => 5, // 新幹部部員名簿の提出に必要な「入部」「在籍」の人数
             // ID21 の団体情報（group_id のルックアップがコピーする団体名・組織・活動状況）を ID7 から定期的に取り直す。
             // 反映ワーカーの中で実行し、ID7 と違うレコードだけ group_id を再送する（apps/roster_core/ledger_refresh.php）

@@ -42,6 +42,100 @@ function roster_officer_slot_definitions(): array
     ];
 }
 
+/** 役職ごとの人数の上限（役員台帳の枠の数）。マネージャーは枠がなく上限もない。 */
+function roster_officer_role_limits(): array
+{
+    $limits = [];
+    foreach (roster_officer_slot_definitions() as $def) {
+        $limits[$def['role']] = ($limits[$def['role']] ?? 0) + 1;
+    }
+    return $limits;
+}
+
+/** 必須の役職（必須の枠がある役職） */
+function roster_officer_required_roles(): array
+{
+    return array_values(array_unique(array_column(array_filter(roster_officer_slot_definitions(), static fn(array $d): bool => $d['required']), 'role')));
+}
+
+/**
+ * 学籍番号から登録者（ID22）の所属・学生区分・大学メールアドレスを決める。規則に当てはまらなければ null。
+ * - 大学院生: 専攻1文字＋課程（M 修士 / D 博士後期）＋入学年度2桁＋学期1桁＋固有番号2桁（例 AM25100）。所属は「大学院」にまとめる。
+ * - 短期大学部生: 入学年度2桁＋「81」＋個人番号3桁（例 2681999）。
+ * - 学部生: 入学年度2桁＋学科1文字（3文字目）＋個人番号。X 科目等履修生・Y 留学生別科は所属「その他」。
+ * メールは学部・短大生が s＋学籍番号（小文字）、大学院生が m＋学籍番号（小文字）。
+ */
+function roster_student_profile(string $studentId): ?array
+{
+    $sid = roster_normalize_student_id($studentId);
+    $config = (array)roster_config('officers.student_id_rules', []);
+    $domain = (string)($config['mail_domain'] ?? 'bene.fit.ac.jp');
+    $mail = static fn(string $prefix): string => $prefix . strtolower($sid) . '@' . $domain;
+    if (preg_match('/\A[A-Z][MD][0-9]{5}\z/', $sid) === 1) {
+        return ['category' => 'graduate', 'depend' => '大学院', 'type' => '大学院 学生', 'mail' => $mail((string)($config['graduate_mail_prefix'] ?? 'm'))];
+    }
+    $undergraduatePrefix = (string)($config['undergraduate_mail_prefix'] ?? 's');
+    if (preg_match('/\A[0-9]{2}81[0-9]{3}\z/', $sid) === 1) {
+        return ['category' => 'junior_college', 'depend' => '短期大学部', 'type' => '短期大学部 学生', 'mail' => $mail($undergraduatePrefix)];
+    }
+    $departments = [
+        'F' => '電子情報工学科', 'G' => '生命環境化学科', 'E' => '知能機械工学科', '5' => '電気工学科',
+        'A' => '情報工学科', 'B' => '情報通信工学科', 'C' => '情報システム工学科', 'M' => 'システムマネジメント学科',
+        'H' => '情報マネジメント学科', 'K' => '社会環境学科', 'X' => 'その他', 'Y' => 'その他',
+    ];
+    if (preg_match('/\A[0-9]{2}([A-Z5])[0-9]{3,5}\z/', $sid, $m) === 1 && isset($departments[$m[1]])) {
+        return ['category' => 'undergraduate', 'depend' => $departments[$m[1]], 'type' => '大学 学生', 'mail' => $mail($undergraduatePrefix)];
+    }
+    return null;
+}
+
+/**
+ * 部員行の役職のチェックから役員台帳の枠を決める。同じ役職の枠には名簿の上から順に入れる。
+ * 対象は入部・在籍の部員だけで、上限を超えた人は枠に入れない（提出時の検証でエラーになる）。
+ * 登録者（ID22）に新しく登録するときの情報は、行の姓・名と学籍番号から作る。
+ * 執行・議会組織への所属は団体側では決めず、反映計画で部員名簿から判定する（ここでは空）。
+ */
+function roster_officers_from_rows(array $rows): array
+{
+    $active = roster_active_statuses();
+    $holders = [];
+    $rowBySid = [];
+    foreach ($rows as $row) {
+        $sid = (string)($row['student_id'] ?? '');
+        if ($sid === '' || !in_array((string)($row['membership_status'] ?? ''), $active, true) || isset($rowBySid[$sid])) {
+            continue;
+        }
+        $rowBySid[$sid] = $row;
+        foreach ((array)($row['roles'] ?? []) as $role) {
+            $holders[(string)$role][] = $sid;
+        }
+    }
+    $officers = roster_officer_empty();
+    $taken = [];
+    foreach (roster_officer_slot_definitions() as $def) {
+        $next = $taken[$def['role']] ?? 0;
+        if (isset($holders[$def['role']][$next])) {
+            $officers['slots'][$def['key']] = $holders[$def['role']][$next];
+            $taken[$def['role']] = $next + 1;
+        }
+    }
+    foreach (array_keys(roster_officer_assignments($officers)) as $sid) {
+        $sid = (string)$sid;
+        $row = $rowBySid[$sid];
+        $profile = roster_student_profile($sid);
+        $officers['people'][] = [
+            'student_id' => $sid,
+            'family_name' => (string)($row['family_name'] ?? ''),
+            'personal_name' => (string)($row['personal_name'] ?? ''),
+            'mail' => (string)($profile['mail'] ?? ''),
+            'depend' => (string)($profile['depend'] ?? ''),
+            'type' => (string)($profile['type'] ?? ''),
+            'org_depend_state' => '',
+        ];
+    }
+    return $officers;
+}
+
 function roster_officer_depend_options(): array
 {
     return array_values(array_map('strval', (array)roster_config('officers.depend_options', [])));
@@ -251,8 +345,8 @@ function roster_officer_capacity_issues(array $rows): array
 }
 
 /**
- * 提出時の検証。人数・必須の役職・候補の在籍状態・人物の申告はエラーにする。
- * 兼務は異なる役職の枠にだけ認め、部員数は1人として数える。
+ * 提出時の検証（役員連携の対象フォーム）。役員は部員行の役職のチェックから roster_officers_from_rows() で決まる。
+ * 人数（部員数の下限）・必須の役職・役員の学籍番号の形式をエラーにする。役職の上限と長・副長の兼務は roster_validate_rows() で検証する。
  */
 function roster_validate_officers(array $officers, array $rows): array
 {
@@ -261,103 +355,39 @@ function roster_validate_officers(array $officers, array $rows): array
     $add = static function (array &$bucket, string $field, string $message): void {
         $bucket[] = ['row' => null, 'key' => null, 'field' => $field, 'message' => $message];
     };
-    $bySid = [];
-    $indexBySid = [];
-    foreach (array_values($rows) as $i => $row) {
-        $bySid[(string)($row['student_id'] ?? '')] = $row;
-        $indexBySid[(string)($row['student_id'] ?? '')] = $i;
-    }
     $minimum = roster_officer_min_active_members();
     $activeCount = roster_officer_active_member_count($rows);
     if ($activeCount < $minimum) {
         $add($errors, 'officer', '入部・在籍の部員が' . $minimum . '人以上必要です（現在' . $activeCount . '人。卒部・退部は数えません）。');
     }
-    foreach (roster_officer_slot_issues($officers, $rows) as $issue) {
-        $add($errors, 'officer', $issue);
+    $filledRoles = [];
+    foreach (roster_officer_slot_definitions() as $def) {
+        if ((string)($officers['slots'][$def['key']] ?? '') !== '') {
+            $filledRoles[$def['role']] = true;
+        }
     }
-
-    $assignments = roster_officer_assignments($officers);
-    // ID20 の役職は単一選択なので、実際に担当する役職から選んだ主役職を保存する（マネージャーは名簿側の役職）
-    foreach ($assignments as $sid => $defs) {
-        $row = $bySid[$sid] ?? null;
-        if ($row === null) {
+    foreach (roster_officer_required_roles() as $role) {
+        if (!isset($filledRoles[$role])) {
+            $add($errors, 'officer', '在籍・入部の部員のうち1人に、役職「' . roster_role_label($role) . '」のチェックを入れてください（必須の役職です）。');
+        }
+    }
+    $rows = array_values($rows);
+    $indexBySid = [];
+    foreach ($rows as $i => $row) {
+        $indexBySid[(string)($row['student_id'] ?? '')] ??= $i;
+    }
+    foreach (array_keys(roster_officer_assignments($officers)) as $sid) {
+        $sid = (string)$sid;
+        if (roster_student_profile($sid) !== null || !isset($indexBySid[$sid])) {
             continue;
         }
-        $held = array_values(array_unique(array_column($defs, 'role')));
-        if (!in_array((string)$row['role'], $held, true) && (string)$row['role'] !== 'マネージャー') {
-            $errors[] = [
-                'row' => $indexBySid[$sid] + 1,
-                'key' => $row['key'] ?? null,
-                'field' => 'role',
-                'message' => ($indexBySid[$sid] + 1) . '行目：役職は、担当する役職（' . implode('・', array_map('roster_role_label', $held)) . '）から選んでください。',
-            ];
-        }
-    }
-
-    foreach (roster_officer_capacity_issues($rows) as $issue) {
-        $add($warnings, 'officer', $issue);
-    }
-    $slotRoles = array_fill_keys(array_column(roster_officer_slot_definitions(), 'role'), true);
-    $active = roster_active_statuses();
-    $unassignedRoles = [];
-    foreach ($rows as $row) {
-        $role = (string)$row['role'];
-        if (!isset($slotRoles[$role]) || !in_array((string)$row['membership_status'], $active, true)) {
-            continue;
-        }
-        if (!in_array($role, array_column($assignments[(string)$row['student_id']] ?? [], 'role'), true)) {
-            $unassignedRoles[$role] = true;
-        }
-    }
-    foreach (array_keys($unassignedRoles) as $role) {
-        $add($warnings, 'officer', '名簿の役職が「' . roster_role_label($role) . '」の部員のうち、その役職の枠に割り当てられていない人がいます。');
-    }
-
-    $peopleBySid = array_column($officers['people'], null, 'student_id');
-    $departments = roster_officer_depend_options();
-    $types = roster_officer_type_options();
-    $orgStates = roster_officer_org_depend_options();
-    $mailDomains = array_map('strval', (array)roster_config('officers.person_mail_domains', []));
-    $mailOwners = [];
-    foreach ($assignments as $sid => $defs) {
-        $row = $bySid[$sid] ?? null;
-        if ($row === null) {
-            continue;
-        }
-        $name = (string)$row['name'];
-        $person = $peopleBySid[$sid] ?? null;
-        $missing = roster_officer_missing_fields($person);
-        if ($missing !== []) {
-            $add($errors, 'officer_person', $name . '：役員の情報が不足しています（' . implode('・', $missing) . '）。');
-            continue;
-        }
-        if (roster_officer_compact_name((string)$person['family_name'] . (string)$person['personal_name']) !== roster_officer_compact_name($name)) {
-            $add($errors, 'officer_person', $name . '：姓・名が名簿の氏名と一致しません。');
-        }
-        $mail = (string)$person['mail'];
-        if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) {
-            $add($errors, 'officer_person', $name . '：メールアドレスの形式を確認してください。');
-        } else {
-            $mailOwners[$mail][] = $name;
-            $domain = substr(strrchr($mail, '@') ?: '', 1);
-            if ($mailDomains !== [] && !in_array($domain, $mailDomains, true)) {
-                $add($warnings, 'officer_person', $name . '：大学のメールアドレスではない可能性があります。');
-            }
-        }
-        if (!in_array((string)$person['depend'], $departments, true)) {
-            $add($errors, 'officer_person', $name . '：所属を選択肢から選んでください。');
-        }
-        if (!in_array((string)$person['type'], $types, true)) {
-            $add($errors, 'officer_person', $name . '：学生区分を選択肢から選んでください。');
-        }
-        if (!in_array((string)$person['org_depend_state'], $orgStates, true)) {
-            $add($errors, 'officer_person', $name . '：執行・議会組織への所属を「有」「無」から選んでください。');
-        }
-    }
-    foreach ($mailOwners as $names) {
-        if (count($names) > 1) {
-            $add($errors, 'officer_person', '同じメールアドレスが複数の役員に入力されています（' . implode('・', $names) . '）。');
-        }
+        $i = $indexBySid[$sid];
+        $errors[] = [
+            'row' => $i + 1,
+            'key' => $rows[$i]['key'] ?? null,
+            'field' => 'student_id',
+            'message' => ($i + 1) . '行目：役員の学籍番号の形式を確認してください（学籍番号から所属・学生区分・大学のメールアドレスを登録します）。',
+        ];
     }
     return ['errors' => $errors, 'warnings' => $warnings];
 }

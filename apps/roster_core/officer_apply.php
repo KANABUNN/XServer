@@ -678,12 +678,12 @@ function roster_officer_reference_issue(array $person, array $expected): ?string
     }
     $expectedName = roster_officer_compact_name((string)$expected['family_name'] . (string)$expected['personal_name']);
     if ($expectedName !== '' && roster_officer_compact_name((string)$person['name']) !== $expectedName) {
-        return '登録者の氏名が accept 時の申告と一致しません。';
+        return '登録者の氏名が accept 時の内容と一致しません。';
     }
     return null;
 }
 
-/** 新規登録する人物が、承認した申告どおりに登録されているか */
+/** 新規登録する人物が、承認した登録内容どおりに登録されているか */
 function roster_officer_person_matches(array $person, array $expected): bool
 {
     return roster_normalize_student_id($person['student_id']) === roster_normalize_student_id($expected['student_id'])
@@ -750,11 +750,11 @@ function roster_worker_step_person(PDO $pdo, array $claim, array $step, array $s
             $verified($found[0], $reconcile ? 'add' : 'none');
             return null;
         }
-        return roster_worker_step_stop($pdo, $claim, $step, ROSTER_JOB_CONFLICT, 'conflict', 'PEOPLE_CREATED', '同じ学籍番号の登録者がありますが、内容が承認した申告と一致しません。別人の可能性があるため紐付けません。');
+        return roster_worker_step_stop($pdo, $claim, $step, ROSTER_JOB_CONFLICT, 'conflict', 'PEOPLE_CREATED', '同じ学籍番号の登録者がありますが、内容が承認した登録内容と一致しません。別人の可能性があるため紐付けません。');
     }
     $mailOwners = roster_kintone_find_people('mail', [(string)$expected['mail']]);
     if ($mailOwners !== []) {
-        return roster_worker_step_stop($pdo, $claim, $step, ROSTER_JOB_CONFLICT, 'conflict', 'PEOPLE_MAIL_TAKEN', '申告のメールアドレスを別の登録者が使っています。');
+        return roster_worker_step_stop($pdo, $claim, $step, ROSTER_JOB_CONFLICT, 'conflict', 'PEOPLE_MAIL_TAKEN', '登録するメールアドレスを別の登録者が使っています。');
     }
     $ctx->phase = 'post_sent';
     roster_step_update($pdo, $claim, $step, ['phase' => 'post_sent', 'write_kind' => 'add', 'sent_at' => roster_now_sql()]);
@@ -777,7 +777,7 @@ function roster_worker_step_person(PDO $pdo, array $claim, array $step, array $s
     roster_step_update($pdo, $claim, $step, ['phase' => 'written', 'target_record_id' => $res['record_id'] ?: null, 'after_revision' => $res['revision'] ?: null]);
     $person = roster_kintone_get_person((int)$res['record_id']);
     if (!roster_officer_person_matches($person, $expected)) {
-        return roster_worker_step_stop($pdo, $claim, $step, ROSTER_JOB_FAILED, 'verification', 'READBACK_MISMATCH', '追加しましたが、読み戻した内容が承認した申告と一致しません。');
+        return roster_worker_step_stop($pdo, $claim, $step, ROSTER_JOB_FAILED, 'verification', 'READBACK_MISMATCH', '追加しましたが、読み戻した内容が承認した登録内容と一致しません。');
     }
     $verified($person, 'add');
     return null;

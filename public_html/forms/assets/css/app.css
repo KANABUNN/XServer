@@ -781,11 +781,29 @@ button.status-summary-card.is-active { border-color: color-mix(in srgb, var(--to
 .rs-table td { vertical-align: middle; padding: 5px 6px; }
 .rs-table th:nth-child(1) { width: 52px; }
 .rs-table th:nth-child(2) { width: 82px; }
-.rs-table th:nth-child(4) { width: 108px; }
-.rs-table th:nth-child(5) { width: 132px; }
-.rs-table th:nth-child(6) { width: 136px; }
-.rs-table th:nth-child(7), .rs-table th:nth-child(8) { width: 68px; }
-.rs-table th:nth-child(9) { width: 40px; }
+/* 編集用: No. / 状態 / 姓 / 名 / 学籍番号 / 役職（チェック） / 電話番号 / 団体メール / HP更新 / 削除 */
+.rs-table:not(.rs-table--readonly) { min-width: 960px; }
+.rs-table:not(.rs-table--readonly) th:nth-child(5) { width: 108px; }
+.rs-table:not(.rs-table--readonly) th:nth-child(6) { width: 236px; }
+.rs-table:not(.rs-table--readonly) th:nth-child(7) { width: 132px; }
+.rs-table:not(.rs-table--readonly) th:nth-child(8), .rs-table:not(.rs-table--readonly) th:nth-child(9) { width: 64px; }
+.rs-table:not(.rs-table--readonly) th:nth-child(10) { width: 40px; }
+/* 提出内容の表示用: No. / 状態 / 氏名 / 学籍番号 / 役職 / 電話番号 / 団体メール / HP更新 */
+.rs-table--readonly th:nth-child(4) { width: 108px; }
+.rs-table--readonly th:nth-child(5) { width: 150px; }
+.rs-table--readonly th:nth-child(6) { width: 136px; }
+/* 役職のチェック（兼務は複数）。上限・兼務できない組でチェックできないものは薄く表示し、理由を title に出す */
+.rs-roles { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.rs-role { gap: 4px; font-size: var(--fs-xs); white-space: nowrap; }
+.rs-role.is-disabled { opacity: .45; cursor: not-allowed; }
+.rs-col-roles.is-invalid .rs-roles { outline: 2px solid var(--danger); outline-offset: 3px; border-radius: var(--r-md); }
+.rs-role-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: var(--fs-sm); }
+.rs-role-count { padding: 3px 10px; border-radius: var(--r-pill); background: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted); white-space: nowrap; }
+.rs-role-count strong { color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.rs-role-count small { margin-left: 4px; font-size: var(--fs-2xs); color: var(--text-subtle); }
+.rs-role-count.is-ok { background: var(--success-soft); border-color: var(--success-line); }
+.rs-role-count.is-warn { background: var(--warning-soft); border-color: var(--warning-line); }
+.rs-role-count.is-warn strong { color: var(--warning); }
 .rs-table input[type="text"], .rs-table input[type="tel"], .rs-table select { width: 100%; min-width: 0; padding: 6px 7px; font-size: var(--fs-sm); }
 .rs-table select { padding-right: 22px; text-overflow: ellipsis; }
 .rs-col-no { white-space: nowrap; color: var(--text-subtle); }
@@ -812,11 +830,6 @@ button.status-summary-card.is-active { border-color: color-mix(in srgb, var(--to
 .rs-submitter { max-width: 420px; }
 .rs-code-field input { max-width: 200px; font-size: var(--fs-xl); letter-spacing: .2em; font-family: var(--font-mono, monospace); }
 .rs-steps { max-width: 560px; margin: 4px 0 6px; }
-.rs-officers { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
-.rs-officer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px; }
-.rs-officer-people { display: grid; gap: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
-.rs-officer-person { display: grid; gap: 8px; }
-.rs-officer-person__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .rs-officer-table { min-width: 480px; }
 
 @container (max-width: 760px) {
@@ -839,6 +852,8 @@ button.status-summary-card.is-active { border-color: color-mix(in srgb, var(--to
   .rs-table td.rs-col-op { grid-column: 2 / 3; grid-row: 1; justify-self: end; }
   .rs-table td.rs-col-op::before { content: none; }
   .rs-table td[data-label="氏名"], .rs-table td[data-label="学籍番号"] { grid-column: span 1; }
+  .rs-table td.rs-col-roles { grid-column: 1 / -1; }
+  .rs-role { font-size: var(--fs-sm); }
   .rs-col-check .check { justify-content: flex-start; }
   .rs-table tr.is-invalid { border-color: var(--danger); }
   .rs-row-error { display: block; margin: -6px 0 10px; }

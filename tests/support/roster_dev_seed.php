@@ -72,7 +72,7 @@ if ((int)$pdo->query("SELECT COUNT(*) FROM managed_forms WHERE slug = 'roster-20
     $pdo->prepare('INSERT INTO managed_forms (slug, name, description, is_active, sort_order, settings_json) VALUES (:slug, :name, :d, 1, 1, :s)')->execute([
         ':slug' => 'roster-2026-officers',
         ':name' => '2026年度 部員名簿（役員情報あり）',
-        ':d' => '第2段階の確認用。部員名簿に役員の割り当てを付けて提出します。',
+        ':d' => '第2段階の確認用。部員名簿の役職のチェックから役員を決めて提出します。',
         ':s' => json_encode(['form_type' => 'roster', 'roster_fiscal_year' => 2026, 'roster_phone_required_scope' => 'officers', 'roster_phone_required_manager' => false, 'roster_officer_sync' => true, 'enable_date_field' => false, 'allow_file_upload' => false], JSON_UNESCAPED_UNICODE),
     ]);
 }

@@ -647,6 +647,45 @@ function roster_kintone_find_people(string $field, array $values): array
 }
 
 /**
+ * 団体識別記号が $prefix で始まる団体の部員名簿（ID20）に、入部・在籍で載っている学籍番号（正規化済み => true）。
+ * 執行・議会組織への所属（ID22 org_depend_state）の判定に使う。kintone の like は部分一致のため、先頭一致はここで絞る。
+ */
+function roster_kintone_group_member_ids(string $prefix): array
+{
+    $prefix = strtoupper(trim($prefix));
+    if ($prefix === '') {
+        return [];
+    }
+    $ctx = roster_kintone_app_context('roster');
+    $codeField = roster_kintone_field_code('group_code');
+    $active = roster_active_statuses();
+    $ids = [];
+    for ($offset = 0; $offset < 5000; $offset += 100) {
+        $res = roster_kintone_request('GET', '/k/v1/records.json', [
+            'app' => $ctx['app_id'],
+            'query' => $codeField . ' like ' . roster_kintone_query_string($prefix) . ' order by $id asc limit 100 offset ' . $offset,
+        ], [$ctx]);
+        $records = array_values(array_filter((array)($res['records'] ?? []), 'is_array'));
+        foreach ($records as $raw) {
+            $record = roster_kintone_normalize_record($raw);
+            if (!str_starts_with(strtoupper($record['group_code']), $prefix)) {
+                continue;
+            }
+            foreach ($record['rows'] as $row) {
+                $sid = roster_normalize_student_id($row['student_id']);
+                if ($sid !== '' && in_array((string)$row['membership_status'], $active, true)) {
+                    $ids[$sid] = true;
+                }
+            }
+        }
+        if (count($records) < 100) {
+            break;
+        }
+    }
+    return $ids;
+}
+
+/**
  * kintone から読んだ学籍番号。kintone は検索・値の重複禁止・ルックアップで末尾の半角空白を無視するが、
  * 値は空白付きのまま保存し、ルックアップ先（ID21）にも参照元の値を空白付きでコピーする（2026-12 試作アプリで確認）。
  * 登録者の照合では kintone と同じく末尾の半角空白だけを除く。先頭・途中の空白や小文字は kintone でも別の値なので残し、
