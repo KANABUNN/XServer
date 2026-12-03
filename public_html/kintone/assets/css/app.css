@@ -134,6 +134,7 @@
 .kt-disclosure__foot { padding: 12px 16px; border-top: 1px solid var(--divider); }
 .kt-disclosure__body { padding: 4px 16px 16px; }
 .kt-scroll-table { max-height: 420px; }
+.table tbody tr[hidden] { display: none; }
 @media (max-width: 600px) { .kt-disclosure > summary small { display: none; } }
 
 /* ---- 部員名簿（Forms 提出の審査・反映） ---- */
@@ -148,3 +149,5 @@
 .kt-roster-job--conflict, .kt-roster-job--unknown { border-color: var(--warning-line, var(--border)); }
 .card__header form.cluster { flex-wrap: wrap; justify-content: flex-end; }
 .card__header form.cluster select, .card__header form.cluster .input-icon { width: auto; min-width: 0; flex: 0 1 auto; }
+.kt-bulk-scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.kt-bulk-counts { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }

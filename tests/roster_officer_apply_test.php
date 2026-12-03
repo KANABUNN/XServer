@@ -109,7 +109,7 @@ $makeForm = static function (string $suffix, array $settings) use ($pdo): array 
     $pdo->prepare('INSERT INTO managed_forms (slug, name, is_active, settings_json) VALUES (:s, :n, 1, :j)')->execute([
         ':s' => 'roster-apply-test-' . $suffix . '-' . getmypid(),
         ':n' => '役員反映テスト ' . $suffix,
-        ':j' => json_encode(['form_type' => 'roster', 'roster_fiscal_year' => 2026] + $settings, JSON_UNESCAPED_UNICODE),
+        ':j' => json_encode($settings + ['form_type' => 'roster', 'roster_fiscal_year' => 2026], JSON_UNESCAPED_UNICODE),
     ]);
     return roster_form_row($pdo, (int)$pdo->lastInsertId());
 };
@@ -450,6 +450,75 @@ $texts = implode("\n", array_merge(
 ));
 $leaks = array_values(array_filter(['BM001', 'BM005', 'BM006', 'BM007', 'X1', 'Y1', '代表 一郎', '新代', '兼務 太郎', '@bene.fit.ac.jp'], static fn(string $needle): bool => str_contains($texts, $needle)));
 check($leaks === [], 'ステップ・試行の記録に学籍番号・氏名・メールを含めない', $leaks);
+
+section('まとめて指定（admin）');
+// いま: CA056・CA001 は $form（2026年度）を指定済み、OR001 は外しておく（未指定）。CA099 は解散で提出対象外
+roster_officer_target_clear('OR001', $admin);
+$gen = static fn(string $code): int => (int)(roster_guard_get($pdo, $tenant, $code)['generation'] ?? -1);
+$s12 = $submit($form, $rows10, $off10, 'CA056');
+$a12 = $accept($s12);  // 役員を含む処理待ちの反映（まだ実行しない）
+$cand = roster_officer_target_candidates($pdo);
+check(array_keys($cand) === ['CA001', 'CA056', 'OR001'] && $cand['CA056']['officer_pending'] === true && $cand['CA001']['officer_pending'] === false && $cand['OR001']['form_id'] === 0,
+    '候補は団体一覧の提出対象団体（解散は除く）で、今の指定と役員を含む処理待ちの有無が分かる', $cand);
+$form27 = $makeForm('2027', ['roster_officer_sync' => true, 'roster_fiscal_year' => 2027]);
+$pv = roster_officer_target_bulk_preview(null, $form27['id'], $pdo);
+check($pv['fiscal_year'] === 2027 && $pv['new'] === ['OR001'] && $pv['switch'] === ['CA001', 'CA056'] && $pv['same'] === [] && $pv['pending'] === ['CA056'],
+    '下見：全団体を2027年度へ指定すると、未指定は新規・指定済みは切り替え、処理待ちのある団体は止まる側に数える', $pv);
+$pv = roster_officer_target_bulk_preview(['ca056 ', 'CA056', 'CA099', 'ZZ999'], $form['id'], $pdo);
+check($pv['same'] === ['CA056'] && $pv['skipped'] === ['CA099', 'ZZ999'] && $pv['pending'] === [] && $pv['new'] === [],
+    '下見：選んだ団体は正規化して重複を除き、同じ指定は変更なし（処理待ちは止まらない）、対象外は飛ばす', $pv);
+$genBefore = $gen('CA056');
+$res = roster_officer_target_set_many(['CA056', 'CA099'], $form['id'], $admin);
+check($res['unchanged'] === ['CA056'] && $res['skipped'] === ['CA099'] && $res['set'] === [] && $res['switched'] === [] && $gen('CA056') === $genBefore,
+    '同じフォーム・年度を指定済みの団体は世代を進めない', ['res' => $res, 'gen' => [$genBefore, $gen('CA056')]]);
+$r = $run($a12['job_id']);
+check(($r['status'] ?? '') === 'applied', '世代を進めないので、処理待ちの accept はそのまま反映される', $r);
+$s13 = $submit($form, $rows10, $off10, 'CA056');
+$a13 = $accept($s13);  // 切り替えで止まる側の処理待ち
+$gens = ['CA001' => $gen('CA001'), 'CA056' => $gen('CA056'), 'OR001' => $gen('OR001')];
+$res = roster_officer_target_set_many(null, $form27['id'], $admin);
+$g56 = roster_guard_get($pdo, $tenant, 'CA056');
+check($res['scope'] === 'all' && $res['set'] === ['OR001'] && $res['switched'] === ['CA001', 'CA056'] && $res['unchanged'] === [] && $res['failed'] === []
+    && (int)$g56['officer_form_id'] === $form27['id'] && (int)$g56['officer_fiscal_year'] === 2027,
+    '全団体をまとめて指定：新規と切り替えを数え、フォーム・年度を書き換える', $res);
+check($gen('CA001') === $gens['CA001'] + 1 && $gen('CA056') === $gens['CA056'] + 1 && $gen('OR001') === $gens['OR001'] + 1, '指定が変わった団体は世代を1つ進める', [$gens, $gen('CA001'), $gen('CA056'), $gen('OR001')]);
+$writesBefore = $fake->writes;
+$r = $run($a13['job_id']);
+check(($r['status'] ?? '') === 'failed' && $steps($a13['job_id'])['roster']['error_code'] === 'OFFICER_WRITE_BLOCKED' && $fake->writes === $writesBefore,
+    '切り替えた団体の、切替前の accept は実行時に止まる', $r);
+$res = roster_officer_target_set_many(null, $form27['id'], $admin);
+check($res['unchanged'] === ['CA001', 'CA056', 'OR001'] && $res['set'] === [] && $res['switched'] === [] && $gen('CA056') === $gens['CA056'] + 1,
+    'もう一度実行しても変更なし（世代は進まない）', $res);
+// 1団体の失敗で全体を止めない：別の接続が OR001 の予約行をロックしている間に実行する
+$pdo->exec('SET SESSION innodb_lock_wait_timeout = 1');
+$other = new PDO('mysql:host=' . $db['host'] . ';port=' . $db['port'] . ';dbname=fitsc_forms;charset=utf8mb4', $db['user'], $db['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$other->beginTransaction();
+$other->prepare('SELECT * FROM roster_group_apply_guards WHERE tenant = :t AND group_code = :g FOR UPDATE')->execute([':t' => $tenant, ':g' => 'OR001']);
+$res = roster_officer_target_set_many(null, $form['id'], $admin);
+$other->rollBack();
+$pdo->exec('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+check($res['failed'] === ['OR001'] && $res['switched'] === ['CA001', 'CA056'] && (int)roster_guard_get($pdo, $tenant, 'OR001')['officer_form_id'] === $form27['id'],
+    'ロック待ちで指定できなかった団体だけを失敗として返し、他の団体は指定する', $res);
+$res = roster_officer_target_set_many(null, $form['id'], $admin);
+check($res['switched'] === ['OR001'] && $res['unchanged'] === ['CA001', 'CA056'] && $res['failed'] === [], 'もう一度実行すると、失敗した団体だけを指定する', $res);
+foreach ([[[], '団体を選んでください'], [['CA099'], null]] as [$codes, $needle]) {
+    $e = null;
+    try {
+        $res = roster_officer_target_set_many($codes, $form['id'], $admin);
+    } catch (RosterException $e) {
+    }
+    if ($needle !== null) {
+        check($e instanceof RosterException && str_contains($e->getMessage(), $needle), '選んだ団体が空なら指定しない', $e?->getMessage());
+    } else {
+        check($e === null && $res['skipped'] === ['CA099'] && $res['set'] === [] && $res['switched'] === [], '対象外の団体だけを選んだときは、飛ばしたことだけを返す', $res);
+    }
+}
+$e = null;
+try {
+    roster_officer_target_set_many(null, $formOff['id'], $admin);
+} catch (RosterException $e) {
+}
+check($e instanceof RosterException && str_contains($e->getMessage(), '役員情報を受け付ける'), '役員情報を受け付けないフォームへはまとめて指定できない', $e?->getMessage());
 roster_test_clock(null, true);
 
 echo "\n" . $GLOBALS['passes'] . ' passed, ' . $GLOBALS['failures'] . " failed\n";

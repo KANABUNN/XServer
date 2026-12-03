@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * 部員名簿の審査・反映の操作（POST のみ・operator 以上・CSRF 必須）
- * action: return / accept / revoke / retry / run_now / refresh_groups / officer_target_set / officer_target_clear（admin のみ）
+ * action: return / accept / revoke / retry / run_now / refresh_groups / officer_target_set / officer_target_clear / officer_target_bulk（admin のみ）
  * 権限・対象リビジョン・状態はすべてサーバー側（apps/roster_core）で確認する。ボタンの表示有無には依存しない。
  */
 
@@ -96,15 +96,37 @@ try {
             kintone_write_audit_log('kintone.roster.officer_target_clear', 'roster_group', roster_normalize_group_code($groupCode), [], $user);
             kt_roster_flash_redirect('../roster_settings.php', 'success', '役員の書込み対象から外しました。処理待ちの役員の反映は実行時に止まります。');
 
+        case 'officer_target_bulk':
+            if (!kintone_auth_user_has_role($user, 'admin')) {
+                kt_roster_flash_redirect('../roster_settings.php', 'error', '役員の書込み対象の変更には admin 権限が必要です。');
+            }
+            $scope = (string)($_POST['scope'] ?? '');
+            if (!in_array($scope, [ROSTER_BULK_SCOPE_ALL, ROSTER_BULK_SCOPE_SELECTED], true)) {
+                throw new RosterException('指定する団体の範囲を選んでください。');
+            }
+            $codes = $scope === ROSTER_BULK_SCOPE_ALL ? null : array_values(array_filter((array)($_POST['group_codes'] ?? []), 'is_string'));
+            $result = roster_officer_target_set_many($codes, (int)($_POST['form_id'] ?? 0), $actor);
+            kintone_write_audit_log('kintone.roster.officer_target_bulk', 'roster_group', null, [
+                'form_id' => $result['form_id'],
+                'fiscal_year' => $result['fiscal_year'],
+                'scope' => $result['scope'],
+                'counts' => array_map('count', array_intersect_key($result, array_flip(['set', 'switched', 'unchanged', 'skipped', 'failed']))),
+                'set' => $result['set'],
+                'switched' => $result['switched'],
+                'skipped' => $result['skipped'],
+                'failed' => $result['failed'],
+            ], $user);
+            kt_roster_flash_redirect('../roster_settings.php', $result['failed'] === [] ? 'success' : 'warn', kt_roster_bulk_target_message($result));
+
         default:
             kt_roster_flash_redirect($back, 'error', '不明な操作です。');
     }
 } catch (RosterException $e) {
-    kt_roster_flash_redirect(in_array($action, ['refresh_groups', 'officer_target_set', 'officer_target_clear'], true) ? '../roster_settings.php' : $back, $e->httpStatus >= 500 ? 'error' : 'warn', $e->getMessage());
+    kt_roster_flash_redirect(in_array($action, ['refresh_groups', 'officer_target_set', 'officer_target_clear', 'officer_target_bulk'], true) ? '../roster_settings.php' : $back, $e->httpStatus >= 500 ? 'error' : 'warn', $e->getMessage());
 } catch (RosterKintoneError $e) {
     error_log('[kintone roster action][' . $ref . '][' . $action . '] ' . $e->getMessage());
-    kt_roster_flash_redirect(in_array($action, ['refresh_groups', 'officer_target_set', 'officer_target_clear'], true) ? '../roster_settings.php' : $back, 'error', 'kintone との通信に失敗しました：' . mb_substr($e->getMessage(), 0, 200, 'UTF-8') . '（参照ID: ' . $ref . '）');
+    kt_roster_flash_redirect(in_array($action, ['refresh_groups', 'officer_target_set', 'officer_target_clear', 'officer_target_bulk'], true) ? '../roster_settings.php' : $back, 'error', 'kintone との通信に失敗しました：' . mb_substr($e->getMessage(), 0, 200, 'UTF-8') . '（参照ID: ' . $ref . '）');
 } catch (Throwable $e) {
     error_log('[kintone roster action][' . $ref . '][' . $action . '] ' . get_class($e) . ': ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine());
-    kt_roster_flash_redirect(in_array($action, ['refresh_groups', 'officer_target_set', 'officer_target_clear'], true) ? '../roster_settings.php' : $back, 'error', '処理に失敗しました（参照ID: ' . $ref . '）。');
+    kt_roster_flash_redirect(in_array($action, ['refresh_groups', 'officer_target_set', 'officer_target_clear', 'officer_target_bulk'], true) ? '../roster_settings.php' : $back, 'error', '処理に失敗しました（参照ID: ' . $ref . '）。');
 }

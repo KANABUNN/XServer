@@ -107,6 +107,31 @@ function roster_officer_targets(?PDO $pdo = null): array
     return $rows ?: [];
 }
 
+/** 書込み対象に指定できるフォーム（役員連携ありの名簿フォームで、対象年度があるもの）。対象年度を返す。 */
+function roster_officer_target_form_year(PDO $pdo, int $formId): int
+{
+    $form = roster_form_row($pdo, $formId);
+    if (!is_array($form) || !$form['roster']['is_roster'] || empty($form['roster']['officer_sync'])) {
+        throw new RosterException('役員情報を受け付ける名簿フォームを選んでください。');
+    }
+    if ((int)$form['roster']['fiscal_year'] < 2000) {
+        throw new RosterException('フォームの対象年度が設定されていません。');
+    }
+    return (int)$form['roster']['fiscal_year'];
+}
+
+/** 予約行をロックした状態で、団体の指定をフォーム・年度に書き換えて設定の世代を進める */
+function roster_officer_target_write(PDO $pdo, string $tenant, string $code, int $formId, int $fiscalYear, array $actor): void
+{
+    $pdo->prepare('UPDATE roster_group_apply_guards SET officer_form_id = :f, officer_fiscal_year = :y, generation = generation + 1, updated_by = :by WHERE tenant = :t AND group_code = :g')->execute([
+        ':f' => $formId,
+        ':y' => $fiscalYear,
+        ':by' => mb_substr((string)($actor['display_name'] ?? ''), 0, 190, 'UTF-8'),
+        ':t' => $tenant,
+        ':g' => $code,
+    ]);
+}
+
 /** 役員の書込み対象に団体を指定する（設定の世代を進め、指定前の accept は実行時に止まる） */
 function roster_officer_target_set(string $groupCode, int $formId, array $actor): array
 {
@@ -115,24 +140,12 @@ function roster_officer_target_set(string $groupCode, int $formId, array $actor)
     if ($code === '' || roster_directory_get($code, $pdo) === null) {
         throw new RosterException('団体識別記号が団体一覧にありません。団体一覧を更新してから指定してください。');
     }
-    $form = roster_form_row($pdo, $formId);
-    if (!is_array($form) || !$form['roster']['is_roster'] || empty($form['roster']['officer_sync'])) {
-        throw new RosterException('役員情報を受け付ける名簿フォームを選んでください。');
-    }
-    if ((int)$form['roster']['fiscal_year'] < 2000) {
-        throw new RosterException('フォームの対象年度が設定されていません。');
-    }
+    $fiscalYear = roster_officer_target_form_year($pdo, $formId);
     $tenant = roster_kintone_tenant();
     $pdo->beginTransaction();
     try {
         roster_guard_lock($pdo, $tenant, $code);
-        $pdo->prepare('UPDATE roster_group_apply_guards SET officer_form_id = :f, officer_fiscal_year = :y, generation = generation + 1, updated_by = :by WHERE tenant = :t AND group_code = :g')->execute([
-            ':f' => $formId,
-            ':y' => (int)$form['roster']['fiscal_year'],
-            ':by' => mb_substr((string)($actor['display_name'] ?? ''), 0, 190, 'UTF-8'),
-            ':t' => $tenant,
-            ':g' => $code,
-        ]);
+        roster_officer_target_write($pdo, $tenant, $code, $formId, $fiscalYear, $actor);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -140,7 +153,162 @@ function roster_officer_target_set(string $groupCode, int $formId, array $actor)
         }
         throw $e;
     }
-    return ['group_code' => $code, 'form_id' => $formId, 'fiscal_year' => (int)$form['roster']['fiscal_year']];
+    return ['group_code' => $code, 'form_id' => $formId, 'fiscal_year' => $fiscalYear];
+}
+
+/* ---------------- まとめて指定 ---------------- */
+
+/** まとめて指定の対象範囲（全団体） */
+const ROSTER_BULK_SCOPE_ALL = 'all';
+/** まとめて指定の対象範囲（選んだ団体） */
+const ROSTER_BULK_SCOPE_SELECTED = 'selected';
+/** 選んだ団体として受け付ける上限（団体一覧の全件より十分大きい値） */
+const ROSTER_BULK_MAX_CODES = 1000;
+
+/**
+ * まとめて指定の候補（団体一覧のうち名簿の提出対象になっている団体）と、それぞれの今の指定。
+ * officer_pending は、役員を含む処理待ちの反映（accept 済み・未完了・未失効）があるか。
+ *
+ * @return array<string, array{code:string, name:string, rank:string, form_id:int, fiscal_year:int, officer_pending:bool}>
+ */
+function roster_officer_target_candidates(?PDO $pdo = null): array
+{
+    $pdo = $pdo ?? roster_db();
+    $tenant = roster_guard_tenant_or_default();
+    $guards = [];
+    $stmt = $pdo->prepare('SELECT group_code, officer_form_id, officer_fiscal_year FROM roster_group_apply_guards WHERE tenant = :t');
+    $stmt->execute([':t' => $tenant]);
+    foreach ($stmt->fetchAll() ?: [] as $row) {
+        $guards[(string)$row['group_code']] = $row;
+    }
+    $pending = [];
+    $stmt = $pdo->prepare(
+        'SELECT DISTINCT c.group_code FROM roster_apply_jobs j JOIN roster_cases c ON c.id = j.case_id '
+        . 'WHERE j.status IN (:queued, :running, :unknown) AND j.invalidated_at IS NULL '
+        . 'AND EXISTS (SELECT 1 FROM roster_apply_steps s WHERE s.job_id = j.id)'
+    );
+    $stmt->execute([':queued' => ROSTER_JOB_QUEUED, ':running' => ROSTER_JOB_RUNNING, ':unknown' => ROSTER_JOB_UNKNOWN]);
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) ?: [] as $code) {
+        $pending[(string)$code] = true;
+    }
+    $out = [];
+    foreach (roster_directory_public_list($pdo) as $group) {
+        $code = (string)$group['code'];
+        $guard = $guards[$code] ?? null;
+        $out[$code] = [
+            'code' => $code,
+            'name' => (string)$group['name'],
+            'rank' => (string)$group['rank'],
+            'form_id' => (int)($guard['officer_form_id'] ?? 0),
+            'fiscal_year' => (int)($guard['officer_fiscal_year'] ?? 0),
+            'officer_pending' => isset($pending[$code]),
+        ];
+    }
+    return $out;
+}
+
+/**
+ * 指定するフォーム・年度に対する団体の扱い。
+ * new: まだ書込み対象でない／switch: 別のフォーム・年度を指定済み（どちらも世代を進める）／same: 同じ指定（何もしない）
+ */
+function roster_officer_target_kind(int $currentFormId, int $currentYear, int $formId, int $fiscalYear): string
+{
+    if ($currentFormId <= 0) {
+        return 'new';
+    }
+    return $currentFormId === $formId && $currentYear === $fiscalYear ? 'same' : 'switch';
+}
+
+/** 画面から受け取った団体識別記号を正規化し、重複を除く */
+function roster_officer_bulk_codes(array $codes): array
+{
+    if (count($codes) > ROSTER_BULK_MAX_CODES) {
+        throw new RosterException('選んだ団体が多すぎます。');
+    }
+    $out = [];
+    foreach ($codes as $code) {
+        $normalized = is_string($code) ? roster_normalize_group_code($code) : '';
+        if ($normalized !== '') {
+            $out[$normalized] = true;
+        }
+    }
+    return array_keys($out);
+}
+
+/**
+ * まとめて指定の下見（書込みはしない）。
+ * $groupCodes が null なら団体一覧の全対象団体。団体一覧にない・提出対象外の団体は skipped に数える。
+ * pending は、指定が変わる団体（new・switch）のうち、役員を含む処理待ちの反映があり、実行時に止まる団体。
+ */
+function roster_officer_target_bulk_preview(?array $groupCodes, int $formId, ?PDO $pdo = null): array
+{
+    $pdo = $pdo ?? roster_db();
+    $fiscalYear = roster_officer_target_form_year($pdo, $formId);
+    $candidates = roster_officer_target_candidates($pdo);
+    $codes = $groupCodes === null ? array_keys($candidates) : roster_officer_bulk_codes($groupCodes);
+    $plan = ['form_id' => $formId, 'fiscal_year' => $fiscalYear, 'new' => [], 'switch' => [], 'same' => [], 'skipped' => [], 'pending' => []];
+    foreach ($codes as $code) {
+        $c = $candidates[$code] ?? null;
+        if ($c === null) {
+            $plan['skipped'][] = $code;
+            continue;
+        }
+        $kind = roster_officer_target_kind($c['form_id'], $c['fiscal_year'], $formId, $fiscalYear);
+        $plan[$kind][] = $code;
+        if ($kind !== 'same' && $c['officer_pending']) {
+            $plan['pending'][] = $code;
+        }
+    }
+    return $plan;
+}
+
+/**
+ * 役員の書込み対象をまとめて指定する。団体ごとに予約を取り、1団体の指定と同じく世代を進める。
+ * - すでに同じフォーム・年度を指定済みの団体は何もしない（世代を進めると処理待ちの accept が止まるため）。
+ * - 団体一覧にない・提出対象外の団体は飛ばし、1団体の失敗で全体は止めない（結果に団体識別記号を返す）。
+ *
+ * @return array{form_id:int, fiscal_year:int, scope:string, set:list<string>, switched:list<string>, unchanged:list<string>, skipped:list<string>, failed:list<string>}
+ */
+function roster_officer_target_set_many(?array $groupCodes, int $formId, array $actor): array
+{
+    $pdo = roster_db();
+    $fiscalYear = roster_officer_target_form_year($pdo, $formId);
+    $tenant = roster_kintone_tenant();
+    $candidates = roster_officer_target_candidates($pdo);
+    $codes = $groupCodes === null ? array_keys($candidates) : roster_officer_bulk_codes($groupCodes);
+    if ($codes === []) {
+        throw new RosterException($groupCodes === null ? '団体一覧に名簿の提出対象の団体がありません。団体一覧を更新してください。' : '指定する団体を選んでください。');
+    }
+    $result = [
+        'form_id' => $formId,
+        'fiscal_year' => $fiscalYear,
+        'scope' => $groupCodes === null ? ROSTER_BULK_SCOPE_ALL : ROSTER_BULK_SCOPE_SELECTED,
+        'set' => [], 'switched' => [], 'unchanged' => [], 'skipped' => [], 'failed' => [],
+    ];
+    foreach ($codes as $code) {
+        if (!isset($candidates[$code])) {
+            $result['skipped'][] = $code;
+            continue;
+        }
+        try {
+            $pdo->beginTransaction();
+            // 下見の後に他の操作で変わっていることがあるため、ロックした行で判断し直す
+            $guard = roster_guard_lock($pdo, $tenant, $code);
+            $kind = roster_officer_target_kind((int)($guard['officer_form_id'] ?? 0), (int)($guard['officer_fiscal_year'] ?? 0), $formId, $fiscalYear);
+            if ($kind !== 'same') {
+                roster_officer_target_write($pdo, $tenant, $code, $formId, $fiscalYear, $actor);
+            }
+            $pdo->commit();
+            $result[match ($kind) { 'new' => 'set', 'switch' => 'switched', default => 'unchanged' }][] = $code;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('[roster officer bulk target][' . $code . '] ' . get_class($e) . ': ' . $e->getMessage());
+            $result['failed'][] = $code;
+        }
+    }
+    return $result;
 }
 
 function roster_officer_target_clear(string $groupCode, array $actor): void

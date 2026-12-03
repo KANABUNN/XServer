@@ -168,7 +168,7 @@ kintone_render_flash();
     <dl class="dl dl--grid">
       <div><dt>対象レコード</dt><dd class="mono"><?= $currentJob['target_record_id'] ? 'ID ' . (int)$currentJob['target_record_id'] : '—' ?></dd></div>
       <div><dt>リビジョン</dt><dd class="mono"><?= $currentJob['before_revision'] !== null ? (int)$currentJob['before_revision'] : '—' ?> → <?= $currentJob['after_revision'] !== null ? (int)$currentJob['after_revision'] : '—' ?></dd></div>
-      <div><dt>書込み</dt><dd><?= kintone_h(match ((string)($currentJob['write_kind'] ?? '')) { 'add' => '新規作成', 'update' => '更新', default => '—' }) ?></dd></div>
+      <div><dt>書込み</dt><dd><?= kintone_h(kt_roster_job_write_label($currentJob)) ?></dd></div>
       <div><dt>反映日時</dt><dd><?= kintone_h((string)($currentJob['applied_at'] ?? '—')) ?></dd></div>
     </dl>
     <?php if ($canOperate): ?>
