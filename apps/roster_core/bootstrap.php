@@ -49,6 +49,13 @@ function roster_default_config(): array
                 'rank' => 'rank',
                 'status' => 'status',
                 'mail' => 'mail',
+                // 団体管理（第3段階）で表示する項目
+                'name_kana' => 'name_kana',
+                'belong' => 'belong',
+                'org' => 'org',
+                'founding_day' => 'founding_day',
+                'founder_name' => '文字列__1行__2',
+                'founder_student_id' => '文字列__1行__3',
             ],
             'timeout_seconds' => 30,
             'connect_timeout_seconds' => 10,
@@ -234,5 +241,6 @@ require_once __DIR__ . '/notify.php';
 require_once __DIR__ . '/officer_plan.php';
 require_once __DIR__ . '/officer_apply.php';
 require_once __DIR__ . '/ledger_refresh.php';
+require_once __DIR__ . '/groups.php';
 require_once __DIR__ . '/verification.php';
 require_once __DIR__ . '/worker.php';

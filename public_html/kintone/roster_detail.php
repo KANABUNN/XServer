@@ -113,7 +113,8 @@ $actionLabel = static fn(string $action): string => match ($action) {
 
 kintone_page_header($case['group_name'] . ' の部員名簿', $user, [
     'subtitle' => $case['group_code'] . ' ・ ' . (int)$case['fiscal_year'] . '年度 ・ ' . (string)($detail['form']['name'] ?? '') . ' ・ 提出ID ' . (int)$case['id'],
-    'actions' => '<a class="btn btn--ghost" href="roster.php">' . fitsc_icon('arrow-left') . '<span class="hide-mobile">提出一覧</span></a>',
+    'actions' => '<a class="btn btn--ghost" href="roster.php">' . fitsc_icon('arrow-left') . '<span class="hide-mobile">提出一覧</span></a>'
+        . '<a class="btn btn--ghost" href="group_detail.php?code=' . rawurlencode((string)$case['group_code']) . '">' . fitsc_icon('building') . '<span class="hide-mobile">団体の詳細</span></a>',
 ]);
 kintone_render_flash();
 ?>
