@@ -1004,25 +1004,27 @@ function forms_normalize_boolean($value): bool
 function forms_sanitize_fields(array $fields): array
 {
     $allowedTypes = ['text', 'textarea', 'date', 'number', 'select', 'checkbox'];
+    $reservedKeys = ['email', 'organization_name', 'submitted_date', 'uploaded_file'];
+    $fields = array_values(array_filter($fields, 'is_array'));
+    // 管理用の名前（キー）は半角英数字で指定されたものだけを使う。空欄・日本語だけ・予約語・重複の項目は捨てずに自動の名前を付ける
+    // （以前は空欄がすべて同じ名前になり、2つ目以降の項目が保存時に消えていた）
+    $explicitKeys = [];
+    foreach ($fields as $index => $field) {
+        $explicitKeys[$index] = forms_explicit_field_key((string)($field['field_key'] ?? ''));
+    }
     $result = [];
     $usedKeys = [];
-    foreach (array_values($fields) as $index => $field) {
-        if (!is_array($field)) {
-            continue;
-        }
+    foreach ($fields as $index => $field) {
         $label = trim((string)($field['field_label'] ?? ''));
-        $key = forms_sanitize_slug((string)($field['field_key'] ?? ''));
-        $key = str_replace('-', '_', $key);
         $type = (string)($field['field_type'] ?? 'text');
-        if ($label === '' || $key === '') {
+        if ($label === '') {
             continue;
         }
-        if (in_array($key, ['email', 'organization_name', 'submitted_date', 'uploaded_file'], true)) {
-            continue;
+        $key = $explicitKeys[$index];
+        if ($key === '' || in_array($key, $reservedKeys, true) || isset($usedKeys[$key])) {
+            $key = forms_auto_field_key($index + 1, $usedKeys, $explicitKeys);
         }
-        if (isset($usedKeys[$key])) {
-            continue;
-        }
+        $usedKeys[$key] = true;
         if (!in_array($type, $allowedTypes, true)) {
             $type = 'text';
         }
@@ -1049,9 +1051,29 @@ function forms_sanitize_fields(array $fields): array
             'is_enabled' => forms_normalize_boolean($field['is_enabled'] ?? true),
             'sort_order' => $index,
         ];
-        $usedKeys[$key] = true;
     }
     return $result;
+}
+
+/** 管理者が指定した項目の管理用の名前。半角英数字を含むときだけ使い、空欄・日本語だけなら ''（自動で付ける） */
+function forms_explicit_field_key(string $raw): string
+{
+    $raw = trim($raw);
+    if ($raw === '' || preg_match('/[A-Za-z0-9]/', $raw) !== 1) {
+        return '';
+    }
+    return substr(str_replace('-', '_', forms_sanitize_slug($raw)), 0, 120);
+}
+
+/** 自動で付ける項目の名前（item_表示順）。指定済み・使用済みの名前とは重ならないようにする */
+function forms_auto_field_key(int $position, array $usedKeys, array $explicitKeys): string
+{
+    $taken = $usedKeys + array_fill_keys(array_values(array_filter($explicitKeys, static fn(string $k): bool => $k !== '')), true);
+    $number = $position;
+    do {
+        $key = 'item_' . $number++;
+    } while (isset($taken[$key]));
+    return $key;
 }
 
 function forms_save_form(array $formData, array $fields): array
@@ -1197,11 +1219,16 @@ function forms_save_form(array $formData, array $fields): array
  */
 function forms_apply_roster_settings_from_input(PDO $pdo, array &$settings, array $formData, int $formId): void
 {
-    $previousType = (string)($settings['form_type'] ?? 'standard');
-    $formType = (string)($formData['form_type'] ?? $previousType);
-    $formType = in_array($formType, ['standard', 'roster'], true) ? $formType : 'standard';
-    if ($formId > 0 && $previousType === 'roster' && $formType !== 'roster' && forms_roster_case_count($pdo, $formId) > 0) {
-        throw new InvalidArgumentException('部員名簿の提出履歴があるため、フォームの種別を変更できません。');
+    $previousType = (string)($settings['form_type'] ?? 'standard') === 'roster' ? 'roster' : 'standard';
+    $requestedType = (string)($formData['form_type'] ?? $previousType);
+    if ($formId > 0) {
+        // フォームの種類（通常のフォーム／部員名簿）は作成時に決め、あとから変えない
+        if ($requestedType !== $previousType) {
+            throw new InvalidArgumentException('フォームの種類は作成後に変更できません。別の種類で使う場合は、新しいフォームを作成してください。');
+        }
+        $formType = $previousType;
+    } else {
+        $formType = in_array($requestedType, ['standard', 'roster'], true) ? $requestedType : 'standard';
     }
     $settings['form_type'] = $formType;
     if ($formType !== 'roster') {
@@ -1522,7 +1549,7 @@ function forms_validate_uploaded_file(array $file, array $settings): void
     forms_validate_safe_upload_extension($extension, '添付ファイル');
     $allowed = forms_allowed_extensions($settings);
     if ($extension === '' || !in_array($extension, $allowed, true)) {
-        throw new InvalidArgumentException('許可されていない拡張子です。');
+        throw new InvalidArgumentException('このフォームでは受け付けていない種類のファイルです（受け付ける種類：' . implode(', ', $allowed) . '）。');
     }
 
     $maxBytes = (int)($settings['max_upload_size_mb'] ?? 5) * 1024 * 1024;
@@ -1534,7 +1561,7 @@ function forms_validate_uploaded_file(array $file, array $settings): void
     $detectedMime = forms_detect_uploaded_mime($tmpPath);
     $allowedMimes = forms_allowed_mimes_for_extension($extension);
     if ($detectedMime !== null && $allowedMimes !== [] && !in_array($detectedMime, $allowedMimes, true)) {
-        throw new InvalidArgumentException('添付ファイルの種類が拡張子と一致しません。ファイル形式を確認してください。');
+        throw new InvalidArgumentException('添付ファイルの中身が、ファイル名の種類（' . $extension . '）と一致しません。ファイルを保存し直してから添付してください。');
     }
 }
 
@@ -1820,7 +1847,7 @@ function forms_validate_distribution_file(array $file): void
     $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
     forms_validate_safe_upload_extension($extension, '配布ファイル');
     if ($extension === '' || !in_array($extension, forms_distribution_allowed_extensions(), true)) {
-        throw new InvalidArgumentException('配布ファイルに使用できない拡張子です。');
+        throw new InvalidArgumentException('配布資料にできない種類のファイルです（PDF / Office / 画像 / ZIP / CSV / TXT）。');
     }
 
     $maxBytes = 30 * 1024 * 1024;
@@ -1832,7 +1859,7 @@ function forms_validate_distribution_file(array $file): void
     $detectedMime = forms_detect_uploaded_mime($tmpPath);
     $allowedMimes = forms_allowed_mimes_for_extension($extension);
     if ($detectedMime !== null && $allowedMimes !== [] && !in_array($detectedMime, $allowedMimes, true)) {
-        throw new InvalidArgumentException('配布ファイルの種類が拡張子と一致しません。ファイル形式を確認してください。');
+        throw new InvalidArgumentException('配布ファイルの中身が、ファイル名の種類（' . $extension . '）と一致しません。ファイルを保存し直してからアップロードしてください。');
     }
 }
 

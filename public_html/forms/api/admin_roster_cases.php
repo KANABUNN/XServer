@@ -45,7 +45,8 @@ try {
             'group_code' => (string)$case['group_code'],
             'group_name' => (string)$case['group_name'],
             'review_state' => (string)$case['review_state'],
-            'review_label' => roster_review_state_label((string)$case['review_state']),
+            // フォーム管理では「accept」と書かず「承認済み」と表示する（kintone管理サイトの表記は変えない）
+            'review_label' => (string)$case['review_state'] === ROSTER_REVIEW_ACCEPTED ? '承認済み' : roster_review_state_label((string)$case['review_state']),
             'apply_state' => (string)$case['apply_state'],
             'apply_label' => roster_apply_state_label((string)$case['apply_state']),
             'revision_number' => (int)$case['latest_revision_number'],

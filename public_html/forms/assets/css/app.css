@@ -350,8 +350,6 @@
 .fa-group-title .btn--link { font-size: var(--fs-2xs); letter-spacing: .04em; color: var(--text-subtle); }
 .fa-group-title .btn--link:hover { color: var(--accent); }
 
-.recent-form-list { display: grid; gap: 2px; }
-.recent-form-button,
 .directory-form-button {
   position: relative;
   display: flex;
@@ -370,7 +368,7 @@
   cursor: pointer;
   transition: background-color var(--dur-1), color var(--dur-1);
 }
-.recent-form-button::before, .directory-form-button::before {
+.directory-form-button::before {
   content: "";
   flex: 0 0 auto;
   width: 6px;
@@ -379,10 +377,10 @@
   background: var(--form-dot, var(--text-subtle));
   opacity: .9;
 }
-.recent-form-button.is-public, .directory-form-button.is-public { --form-dot: var(--success); }
-.recent-form-button:hover, .directory-form-button:hover { background: var(--surface-2); color: var(--text); }
-.recent-form-button.active, .directory-form-button.active { background: var(--accent-soft); color: var(--text-strong); }
-.directory-form-name, .recent-form-button strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; color: inherit; }
+.directory-form-button.is-public { --form-dot: var(--success); }
+.directory-form-button:hover { background: var(--surface-2); color: var(--text); }
+.directory-form-button.active { background: var(--accent-soft); color: var(--text-strong); }
+.directory-form-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; color: inherit; }
 
 .form-directory-tree { display: grid; gap: 1px; }
 .directory-folder-row {
@@ -606,9 +604,19 @@
 .fa-field-preview .list-item { padding: 10px 2px; }
 
 /* 設定フォーム */
-.fa-settings-grid { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-.fa-settings-grid > .span-full { grid-column: 1 / -1; }
-@media (max-width: 1180px) { .fa-settings-grid { grid-template-columns: minmax(0, 1fr); } }
+.fa-settings-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.fa-readonly { min-height: 40px; display: flex; align-items: center; font-weight: 700; color: var(--text-strong); }
+
+/* 基本設定の開閉できる設定（<details>）。閉じていても状態を見出しの右に出す */
+.fa-section > .fa-section__summary { list-style: none; cursor: pointer; user-select: none; justify-content: flex-start; flex-wrap: nowrap; border-bottom-color: transparent; border-radius: var(--r-lg); transition: background-color var(--dur-1); }
+.fa-section > .fa-section__summary::-webkit-details-marker { display: none; }
+.fa-section > .fa-section__summary:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.fa-section > .fa-section__summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fa-section[open] > .fa-section__summary { border-bottom-color: var(--divider); border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.fa-section__state { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; color: var(--text-subtle); }
+.fa-section__state.is-on { color: var(--success); }
+.fa-section__chevron { display: inline-flex; flex: 0 0 auto; color: var(--text-subtle); transition: transform var(--dur-2) var(--ease-out); }
+.fa-section[open] .fa-section__chevron { transform: rotate(180deg); }
 .fa-save-bar {
   position: sticky;
   bottom: 16px;
