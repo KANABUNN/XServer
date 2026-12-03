@@ -36,6 +36,21 @@ function roster_review_state_label(string $state): string
     };
 }
 
+/**
+ * 団体の画面に出す提出の状態。団体には kintone への書込みの状況を見せず、確認中・承認済み・差し戻しだけを伝える。
+ */
+function roster_group_review_label(string $state): string
+{
+    return match ($state) {
+        ROSTER_REVIEW_DRAFT => '下書き',
+        ROSTER_REVIEW_SUBMITTED => '確認中',
+        ROSTER_REVIEW_RETURNED => '差し戻し',
+        ROSTER_REVIEW_ACCEPTED => '承認済み',
+        ROSTER_REVISION_SUPERSEDED => '再提出済み',
+        default => $state,
+    };
+}
+
 function roster_apply_state_label(string $state): string
 {
     return match ($state) {

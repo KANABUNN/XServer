@@ -236,10 +236,10 @@ function roster_group_load_kintone(array $form, string $groupCode, string $group
         $found = roster_kintone_find_group_records($groupCode);
     } catch (RosterKintoneError $e) {
         roster_log('warning', 'load_kintone failed', ['group' => $groupCode] + $e->summary());
-        throw new RosterException('kintoneに接続できないため、現在の名簿を読み込めませんでした。時間をおいて再度お試しいただくか、そのまま入力してください。', 'kintone_unavailable', 503);
+        throw new RosterException('既存の部員名簿を読み込めませんでした。時間をおいて再度お試しいただくか、そのまま入力してください。', 'kintone_unavailable', 503);
     }
     if ($found['count'] > 1) {
-        throw new RosterException('kintone上にこの団体の名簿が複数あるため読み込めません。総合管理事務局へご連絡ください。', 'kintone_multiple', 409);
+        throw new RosterException('この団体の既存の部員名簿が複数登録されているため読み込めません。総合管理事務局へご連絡ください。', 'kintone_multiple', 409);
     }
     $record = $found['records'][0] ?? null;
     $base = [
@@ -443,7 +443,7 @@ function roster_group_submit(array $form, array $group, array $auth, mixed $rawR
                 ':id' => (int)$case['id'],
             ]);
             $pdo->commit();
-            throw new RosterException('前回承認された名簿をkintoneへ反映している最中のため、今は提出できません。入力内容は下書きに保存しました。しばらくしてから再度提出してください。', 'busy', 409, ['draft_version' => $version]);
+            throw new RosterException('前回の提出を処理している最中のため、今は提出できません。入力内容は下書きに保存しました。しばらくしてから再度提出してください。', 'busy', 409, ['draft_version' => $version]);
         }
         if (is_array($job) && in_array((string)$job['status'], [ROSTER_JOB_QUEUED, ROSTER_JOB_FAILED, ROSTER_JOB_CONFLICT], true)) {
             roster_invalidate_job($pdo, $job, 'superseded_by_new_revision');
@@ -553,14 +553,11 @@ function roster_group_state(array $form, string $groupCode): array
         return $state;
     }
     $job = (int)$case['current_job_id'] > 0 ? roster_job_by_id($pdo, (int)$case['current_job_id']) : null;
+    // 団体には kintone への書込みの状況（反映待ち・反映済み・失敗など）を返さない。表示は確認中・承認済み・差し戻しだけ。
     $state['case'] = [
         'review_state' => (string)$case['review_state'],
-        'review_label' => roster_review_state_label((string)$case['review_state']),
-        'apply_state' => (string)$case['apply_state'],
-        'apply_label' => roster_apply_state_label((string)$case['apply_state']),
+        'review_label' => roster_group_review_label((string)$case['review_state']),
         'latest_revision_number' => (int)$case['latest_revision_number'],
-        'last_applied_revision_number' => $case['last_applied_revision_number'] !== null ? (int)$case['last_applied_revision_number'] : null,
-        'last_applied_at' => (string)($case['last_applied_at'] ?? ''),
         'submit_blocked' => is_array($job) && in_array((string)$job['status'], [ROSTER_JOB_RUNNING, ROSTER_JOB_UNKNOWN], true),
         'pending_acceptance' => is_array($job) && (string)$job['status'] === ROSTER_JOB_QUEUED,
     ];
@@ -589,7 +586,7 @@ function roster_group_state(array $form, string $groupCode): array
         $item = [
             'revision_number' => (int)$rev['revision_number'],
             'review_state' => (string)$rev['review_state'],
-            'review_label' => roster_review_state_label((string)$rev['review_state']),
+            'review_label' => roster_group_review_label((string)$rev['review_state']),
             'submitter_name' => (string)$rev['submitter_name'],
             'row_count' => (int)$rev['row_count'],
             'active_count' => (int)$rev['active_count'],
