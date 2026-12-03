@@ -85,6 +85,9 @@ function roster_verification_confirm(array $form, int $verificationId, string $i
         if (!is_array($row) || (int)$row['form_id'] !== (int)$form['id'] || !hash_equals((string)$row['session_ref'], hash('sha256', $sessionId))) {
             throw new RosterException('確認コードの有効期限が切れたか、別の画面で発行されたものです。もう一度コードを送信してください。', 'expired', 410);
         }
+        if (($row['revoked_at'] ?? null) !== null) {
+            throw new RosterException('団体の登録内容（団体メール・活動状況）が変わったため、この確認コードは使えません。もう一度コードを送信してください。', 'expired', 410);
+        }
         if ($row['verified_at'] !== null) {
             throw new RosterException('この確認コードは使用済みです。もう一度コードを送信してください。', 'expired', 410);
         }
@@ -147,7 +150,32 @@ function roster_session_group(array $session, int $formId): ?array
     if (!is_array($group) || !roster_directory_is_eligible($group)) {
         return null;
     }
+    if (roster_verification_revoked((int)($auth['verification_id'] ?? 0), (string)$group['group_code'])) {
+        return null;
+    }
     return ['auth' => $auth, 'group' => $group];
+}
+
+/**
+ * 確認済みのセッションが無効になっているか（団体管理で団体メール・活動状況を変えたとき）。
+ * 確認の記録がない・別の団体のものも無効とみなす。003 を未適用（revoked_at 列なし）の環境では無効化を確かめない。
+ */
+function roster_verification_revoked(int $verificationId, string $groupCode): bool
+{
+    if ($verificationId < 1) {
+        return true;
+    }
+    try {
+        $stmt = roster_db()->prepare('SELECT group_code, verified_at, revoked_at FROM roster_group_verifications WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $verificationId]);
+    } catch (PDOException $e) {
+        if ((string)$e->getCode() === '42S22') {
+            return false;
+        }
+        throw $e;
+    }
+    $row = $stmt->fetch();
+    return !is_array($row) || (string)$row['group_code'] !== $groupCode || $row['verified_at'] === null || $row['revoked_at'] !== null;
 }
 
 function roster_purge_old_verifications(PDO $pdo): int

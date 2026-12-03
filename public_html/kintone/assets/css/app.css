@@ -92,6 +92,10 @@
 .kt-old { color: var(--text-muted); }
 .kt-old > span:not(.badge) { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--danger) 60%, transparent); }
 .kt-new { font-weight: 700; color: var(--text-strong); }
+.kt-list { margin: 0; padding-left: 1.3em; list-style: disc; display: grid; gap: 6px; font-size: var(--fs-sm); color: var(--text-muted); }
+.kt-clubroom { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: var(--fs-sm); }
+.kt-clubroom form.inline { display: inline-flex; }
+.kt-change-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: var(--fs-sm); }
 .kt-arrow { width: 20px; padding-inline: 0 !important; color: var(--text-subtle); }
 @media (max-width: 760px) { .is-stacked .kt-arrow { display: none !important; } }
 

@@ -343,6 +343,27 @@ function kt_roster_notify_flash_type(array $notice): string
     return in_array($notice['status'] ?? '', [ROSTER_NOTIFY_NO_EMAIL, ROSTER_NOTIFY_FAILED], true) ? 'warn' : 'success';
 }
 
+/** 団体の変更・登録で保存できなかったときの入力を、画面に戻すまで覚えておく（キー: 識別記号 / new） */
+function kt_group_form_keep(string $key, array $input): void
+{
+    kintone_auth_bootstrap();
+    $keep = [];
+    foreach (['code', 'org', 'name', 'name_kana', 'status', 'rank', 'founding_day', 'mail', 'belong'] as $field) {
+        if (isset($input[$field]) && is_scalar($input[$field])) {
+            $keep[$field] = mb_substr((string)$input[$field], 0, 255, 'UTF-8');
+        }
+    }
+    $_SESSION['kt_group_form'] = [$key => $keep];
+}
+
+function kt_group_form_take(string $key): ?array
+{
+    kintone_auth_bootstrap();
+    $old = $_SESSION['kt_group_form'][$key] ?? null;
+    unset($_SESSION['kt_group_form']);
+    return is_array($old) ? $old : null;
+}
+
 function kt_roster_flash_redirect(string $location, string $type, string $message): never
 {
     kintone_set_flash($type, $message);

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * 団体管理（一覧）。ID7「公認団体・組織」を正本として表示し、Forms の団体選択に出ているかを確かめる。
- * この版では ID7 へ書き込まない。
+ * roster.groups.write_enabled が true なら、担当者（operator）以上は「団体を登録」で ID7 に団体を追加できる。
  */
 
 require_once __DIR__ . '/_roster.php';
@@ -40,6 +40,9 @@ $orgNames = static fn(array $entities): string => implode('、', array_map(stati
 $headerActions = $canOperate
     ? '<form method="post" action="api/group_action.php">' . kintone_auth_csrf_field() . '<input type="hidden" name="action" value="refresh_cache"><button type="submit" class="btn btn--ghost" data-busy title="ID7 から団体一覧を取り直し、Forms の団体選択に反映します">' . fitsc_icon('refresh') . '<span class="hide-mobile">Forms の団体一覧を更新</span></button></form>'
     : '';
+if ($canOperate && roster_group_write_enabled()) {
+    $headerActions .= '<a class="btn btn--primary" href="group_edit.php">' . fitsc_icon('plus') . '<span class="hide-mobile">団体を登録</span></a>';
+}
 kintone_page_header('団体管理', $user, ['subtitle' => 'kintone の「公認団体・組織」（ID7）を正本として団体を確認します。Forms の団体選択には、ID7 から取得した団体一覧（キャッシュ）が使われます。', 'actions' => $headerActions]);
 kintone_render_flash();
 ?>

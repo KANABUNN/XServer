@@ -72,7 +72,7 @@ function kintone_page_header(string $title, array $user, array $opts = []): void
     if ($current === 'roster_detail.php') {
         $current = 'roster.php';
     }
-    if ($current === 'group_detail.php') {
+    if ($current === 'group_detail.php' || $current === 'group_edit.php') {
         $current = 'groups.php';
     }
     $displayName = (string)($user['display_name'] ?? $user['login_id'] ?? '');

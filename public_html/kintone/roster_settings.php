@@ -11,10 +11,12 @@ $rosterKey = (string)roster_config('kintone.roster_app_key');
 $groupKey = (string)roster_config('kintone.group_app_key');
 $peopleKey = (string)roster_config('kintone.people_app_key');
 $officerKey = (string)roster_config('kintone.officer_app_key');
+$clubroomKey = (string)roster_config('kintone.clubroom_app_key', '');
+$groupWritable = roster_group_write_enabled();
 $apps = [];
 try {
-    $stmt = kintone_pdo('org')->prepare('SELECT a.app_key, a.display_name, a.kintone_app_id, a.app_role, a.is_active, a.status, a.last_tested_at, c.api_token_encrypted IS NOT NULL AND c.api_token_encrypted <> "" AS has_token FROM kintone_apps a LEFT JOIN kintone_credentials c ON c.connection_key = a.app_key WHERE a.app_key IN (:r, :g, :p, :o)');
-    $stmt->execute([':r' => $rosterKey, ':g' => $groupKey, ':p' => $peopleKey, ':o' => $officerKey]);
+    $stmt = kintone_pdo('org')->prepare('SELECT a.app_key, a.display_name, a.kintone_app_id, a.app_role, a.is_active, a.status, a.last_tested_at, c.api_token_encrypted IS NOT NULL AND c.api_token_encrypted <> "" AS has_token FROM kintone_apps a LEFT JOIN kintone_credentials c ON c.connection_key = a.app_key WHERE a.app_key IN (:r, :g, :p, :o, :c)');
+    $stmt->execute([':r' => $rosterKey, ':g' => $groupKey, ':p' => $peopleKey, ':o' => $officerKey, ':c' => $clubroomKey]);
     foreach ($stmt->fetchAll() ?: [] as $row) {
         $apps[(string)$row['app_key']] = $row;
     }
@@ -108,7 +110,11 @@ kintone_render_flash();
   <section class="card">
     <div class="card__header"><div class="card__title"><?= fitsc_icon('cloud') ?>kintone 接続</div><?php if ($isAdmin): ?><a class="btn btn--ghost btn--sm" href="settings.php"><?= fitsc_icon('settings') ?>アプリ設定</a><?php endif; ?></div>
     <div class="card__body stack">
-      <?php foreach ([[$rosterKey, 'ID20 部員名簿（反映先）', '閲覧・追加・編集'], [$groupKey, 'ID7 公認団体・組織（団体一覧・ルックアップ参照）', '閲覧'], [$peopleKey, 'ID22 登録者（第2段階・役員の照合と追加）', '閲覧・追加'], [$officerKey, 'ID21 役員台帳（第2段階・役職の反映）', '閲覧・追加・編集']] as [$key, $label, $perm]): $app = $apps[$key] ?? null; ?>
+      <?php $appRows = [[$rosterKey, 'ID20 部員名簿（反映先）', '閲覧・追加・編集'], [$groupKey, 'ID7 公認団体・組織（団体一覧・ルックアップ参照・団体管理での保存）', $groupWritable ? '閲覧・追加・編集' : '閲覧（団体管理で保存するときは追加・編集も）'], [$peopleKey, 'ID22 登録者（第2段階・役員の照合と追加）', '閲覧・追加'], [$officerKey, 'ID21 役員台帳（第2段階・役職の反映）', '閲覧・追加・編集']];
+      if ($clubroomKey !== '') {
+          $appRows[] = [$clubroomKey, 'ID28 部室（団体名を変えたときの取り直し）', '閲覧・編集'];
+      } ?>
+      <?php foreach ($appRows as [$key, $label, $perm]): $app = $apps[$key] ?? null; ?>
         <div class="list-item">
           <span class="list-item__icon"><?= fitsc_icon('database', 'ico--sm') ?></span>
           <span class="list-item__main">
@@ -124,7 +130,7 @@ kintone_render_flash();
           </span>
         </div>
       <?php endforeach; ?>
-      <p class="small-note">ID21 へ書き込むときは、ルックアップの参照先として ID7・ID22 のトークンも一緒に送ります（欠けるとルックアップを含む書込みが失敗します）。部員名簿・登録者・役員台帳のアプリ（<?= kintone_h($rosterKey) ?>・<?= kintone_h($peopleKey) ?>・<?= kintone_h($officerKey) ?>）は、汎用の同期（push/pull）からは更新・取得できないようにしています。APIトークンはアプリ設定画面で登録してください（この画面には表示しません）。</p>
+      <p class="small-note">ID21 へ書き込むときは、ルックアップの参照先として ID7・ID22 のトークンも一緒に送ります（欠けるとルックアップを含む書込みが失敗します）。部室（ID28）も同じく ID7 のトークンを一緒に送ります。団体管理からの ID7 への保存は<?= $groupWritable ? '<strong>有効</strong>' : '<strong>無効</strong>（roster.groups.write_enabled = false）' ?>です。部員名簿・登録者・役員台帳のアプリ（<?= kintone_h($rosterKey) ?>・<?= kintone_h($peopleKey) ?>・<?= kintone_h($officerKey) ?>）は、汎用の同期（push/pull）からは更新・取得できないようにしています。APIトークンはアプリ設定画面で登録してください（この画面には表示しません）。</p>
     </div>
   </section>
 

@@ -44,6 +44,31 @@ function roster_directory_refresh(?PDO $pdo = null): array
     return ['count' => count($groups), 'refreshed_at' => $now];
 }
 
+/**
+ * 1団体だけをキャッシュに入れる・直す（団体管理で ID7 に保存した直後に使う）。
+ * 最終更新日時（refreshed_at）は全件の更新の時刻なので、既存の行では変えない。新しい行には
+ * いまの最終更新日時を入れる（1団体の保存で、全件の更新が済んだように見せない）。
+ */
+function roster_directory_upsert(PDO $pdo, array $g): void
+{
+    $latest = (string)($pdo->query('SELECT MAX(refreshed_at) FROM roster_group_directory')->fetchColumn() ?: '');
+    $pdo->prepare(
+        'INSERT INTO roster_group_directory (group_code, group_name, group_rank, activity_status, group_email, kintone_record_id, kintone_revision, is_present, refreshed_at) '
+        . 'VALUES (:code, :name, :rank, :status, :email, :record_id, :revision, 1, :refreshed) '
+        . 'ON DUPLICATE KEY UPDATE group_name = VALUES(group_name), group_rank = VALUES(group_rank), activity_status = VALUES(activity_status), '
+        . 'group_email = VALUES(group_email), kintone_record_id = VALUES(kintone_record_id), kintone_revision = VALUES(kintone_revision), is_present = 1'
+    )->execute([
+        ':code' => (string)$g['group_code'],
+        ':name' => mb_substr((string)$g['group_name'], 0, 255, 'UTF-8'),
+        ':rank' => mb_substr((string)$g['group_rank'], 0, 50, 'UTF-8'),
+        ':status' => mb_substr((string)$g['activity_status'], 0, 50, 'UTF-8'),
+        ':email' => mb_substr((string)$g['group_email'], 0, 255, 'UTF-8'),
+        ':record_id' => (int)($g['kintone_record_id'] ?? 0) ?: null,
+        ':revision' => (int)($g['kintone_revision'] ?? 0) ?: null,
+        ':refreshed' => $latest !== '' ? $latest : roster_now_sql(),
+    ]);
+}
+
 function roster_directory_status(?PDO $pdo = null): array
 {
     $pdo = $pdo ?? roster_db();
