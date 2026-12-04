@@ -95,6 +95,14 @@ function account_site_app_definitions(): array
                 'admin' => '管理者',
             ],
         ],
+        'kintone' => [
+            'label' => 'kintone管理',
+            'roles' => [
+                'viewer' => '閲覧者',
+                'operator' => '担当者',
+                'admin' => '管理者',
+            ],
+        ],
         'todo' => [
             'label' => 'ToDo管理',
             'roles' => [
