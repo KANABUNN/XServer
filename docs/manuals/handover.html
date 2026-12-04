@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>情報管理業務 引継ぎ資料</title>
+<link rel="stylesheet" href="manual.css">
+<style>
+  .req { color: var(--ng); font-weight: bold; }
+  .chk { list-style: none; padding: 0; margin: 2mm 0 5mm; }
+  .chk li { padding-left: 7mm; position: relative; margin-bottom: 1.4mm; break-inside: avoid; }
+  .chk li::before { content: ""; position: absolute; left: 0; top: .35em; width: 3.6mm; height: 3.6mm; border: 1.5px solid #8b8fa6; border-radius: 2px; background: #fff; }
+  table.t.tight { font-size: 8.4pt; line-height: 1.5; }
+  .kbd { font-family: "BIZ UDGothic", Consolas, monospace; font-size: .9em; }
+  table.t td code { white-space: nowrap; }
+  table.cron td code { display: inline-block; margin: 1px 0; }
+</style>
+</head>
+<body>
+
+<!-- ===================== 表紙 ===================== -->
+<section class="cover">
+  <div>
+    <div class="brand">FIT-SC 総合管理</div>
+    <div class="band"></div>
+    <h1>情報管理業務<br>引継ぎ資料</h1>
+    <p class="lead">開発の状況・システムの構成・AI を使った開発の進め方・サーバーへのデプロイ</p>
+  </div>
+  <div class="hero"><img src="img/k08_settings_full.png" alt="" style="height:96mm;object-fit:cover;object-position:top"></div>
+  <div>
+    <table class="meta">
+      <tr><th>対象</th><td>総合管理の Web システム（予約・フォーム・kintone連携 ほか）の開発と運用を引き継ぐ人</td></tr>
+      <tr><th>時点</th><td>2026年12月4日（PR #19 マージ後）</td></tr>
+      <tr><th>リポジトリ</th><td><code>github.com/KANABUNN/XServer</code>（<strong>公開リポジトリ</strong>）</td></tr>
+      <tr><th>表記</th><td><span class="req">【要確認】</span>は、この資料の作成時に確認できなかった事項です。前任者に確認して書き足してください。パスワード・API トークンなどの秘密情報はこの資料に書いていません。</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ===================== 目次 ===================== -->
+<section class="toc">
+  <h1 class="chapter" style="break-before:auto">目次</h1>
+  <ol>
+    <li><a href="#h1"><span class="num">1</span>引継ぎの準備</a>
+      <ol><li><a href="#h1-1">1.1 受け取るもの（アカウント・権限）</a></li><li><a href="#h1-2">1.2 最初の1週間でやること</a></li></ol></li>
+    <li><a href="#h2"><span class="num">2</span>システムの全体像</a>
+      <ol><li><a href="#h2-1">2.1 全体図</a></li><li><a href="#h2-2">2.2 サイト一覧</a></li><li><a href="#h2-3">2.3 外部サービス</a></li><li><a href="#h2-4">2.4 定期実行（cron）</a></li></ol></li>
+    <li><a href="#h3"><span class="num">3</span>実装の構成</a>
+      <ol><li><a href="#h3-1">3.1 使っている技術</a></li><li><a href="#h3-2">3.2 ディレクトリ構成</a></li><li><a href="#h3-3">3.3 共通の仕組み</a></li><li><a href="#h3-4">3.4 部員名簿連携の仕組み</a></li></ol></li>
+    <li><a href="#h4"><span class="num">4</span>開発の経緯と現在の状況</a>
+      <ol><li><a href="#h4-1">4.1 開発の経緯</a></li><li><a href="#h4-2">4.2 プルリクエストの一覧</a></li><li><a href="#h4-3">4.3 現在の状況と残っている作業</a></li><li><a href="#h4-4">4.4 知っておくべき制約・技術的な課題</a></li></ol></li>
+    <li><a href="#h5"><span class="num">5</span>AI を使った開発（Claude Code）</a>
+      <ol><li><a href="#h5-1">5.1 進め方</a></li><li><a href="#h5-2">5.2 頼み方のポイント</a></li><li><a href="#h5-3">5.3 注意点</a></li><li><a href="#h5-4">5.4 実際にあった落とし穴</a></li><li><a href="#h5-5">5.5 ローカルでの確認</a></li></ol></li>
+    <li><a href="#h6"><span class="num">6</span>サーバーへのデプロイ</a>
+      <ol><li><a href="#h6-1">6.1 全体の流れ</a></li><li><a href="#h6-2">6.2 サーバーのファイル構成</a></li><li><a href="#h6-3">6.3 ファイルを置く</a></li><li><a href="#h6-4">6.4 データベースを変更する</a></li><li><a href="#h6-5">6.5 設定ファイル・cron</a></li><li><a href="#h6-6">6.6 反映後の確認と戻し方</a></li></ol></li>
+    <li><a href="#h7"><span class="num">7</span>トラブル対応の早見表</a></li>
+    <li><a href="#h8"><span class="num">付</span>参考資料・ほかのサイトの画面</a></li>
+  </ol>
+</section>
+
+<!-- ===================== 1. 引継ぎの準備 ===================== -->
+<h1 class="chapter" id="h1"><span class="no">1</span>引継ぎの準備</h1>
+<p class="chapter-lead">このシステムは XServer 上で動く複数の Web サイトの集まりです。まず、触るために必要なアカウントと権限をそろえます。</p>
+
+<h2 id="h1-1">1.1 受け取るもの（アカウント・権限）</h2>
+<table class="t compact tight">
+  <thead><tr><th>もの</th><th>用途</th><th>受け取り方・備考</th></tr></thead>
+  <tbody>
+    <tr><th>GitHub</th><td>ソースコード（<code>KANABUNN/XServer</code>）、プルリクエスト（PR）でのレビュー</td><td>リポジトリへの書込み権限を付けてもらう。<strong>公開リポジトリ</strong>なので秘密情報は絶対に置かない</td></tr>
+    <tr><th>XServer サーバーパネル</th><td>ファイルの配置、cron、PHP のバージョン、ログ、phpMyAdmin</td><td>ログイン情報の受け渡し方法は前任者と相談 <span class="req">【要確認】</span></td></tr>
+    <tr><th>ファイル転送の手段</th><td>本番へのファイルの配置</td><td>FTP ソフト／ファイルマネージャー／SSH のどれを使っているか <span class="req">【要確認】</span></td></tr>
+    <tr><th>データベース（MariaDB）</th><td>fitsc_account・fitsc_book・fitsc_forms・fitsc_org・fitsc_lend・fitsc_mail・fitsc_backup ほか</td><td>XServer の phpMyAdmin から操作。接続情報は本番の <code>apps/config.php</code> にある</td></tr>
+    <tr><th>kintone（cybozu.com）</th><td>団体・部員名簿・役員台帳などのアプリ、API トークンの発行、組織の管理</td><td>アプリの管理権限と、cybozu の組織管理の権限</td></tr>
+    <tr><th>SwitchBot</th><td>部屋のキーパッドとハブ、Webhook の設定</td><td>SwitchBot アプリのアカウント</td></tr>
+    <tr><th>Google</th><td>部屋の共有カレンダー、カレンダー連携の Apps Script（GAS）</td><td>GAS の持ち主のアカウント <span class="req">【要確認】</span></td></tr>
+    <tr><th>メール</th><td>予約・名簿の通知の送信（SMTP）、メール管理サイトの Gmail／Microsoft Graph 連携</td><td>送信用アカウントとアプリの設定</td></tr>
+    <tr><th>共通アカウント（管理者）</th><td>各サイトの管理画面、ロールの付与</td><td>前任者に <code>account.fit-sc.jp</code> で作ってもらう（管理者ロール）</td></tr>
+  </tbody>
+</table>
+<div class="box danger"><div class="ttl">秘密情報の受け渡し</div>パスワード・API トークン・<code>apps/config.php</code> の中身は、チャットやメールの本文に貼らず、対面やパスワード管理ツールなど安全な方法で受け渡してください。前任者が使わなくなったアカウントは、引継ぎ後に無効化します。</div>
+
+<h2 id="h1-2">1.2 最初の1週間でやること</h2>
+<ul class="chk">
+  <li>本資料と「管理画面 利用マニュアル」を読み、各管理画面に実際にログインして触ってみる</li>
+  <li>GitHub でリポジトリを clone し、<code>docs/roster/</code> の文書と PR #4〜#19 の説明を読む</li>
+  <li>ローカルの開発環境（5.5）を作り、テストを1つ動かしてみる</li>
+  <li>XServer のサーバーパネルで、ファイル構成・cron・PHP のバージョン・エラーログの場所を、phpMyAdmin で DB の一覧を確認する（変更はしない）</li>
+  <li>kintone の主なアプリ（ID7・ID20・ID21・ID22・ID28）と API トークンの一覧を確認する</li>
+  <li>本資料の <span class="req">【要確認】</span> を前任者に確認して書き足す</li>
+</ul>
+
+<!-- ===================== 2. 全体像 ===================== -->
+<h1 class="chapter" id="h2"><span class="no">2</span>システムの全体像</h1>
+<p class="chapter-lead">XServer のひとつのアカウントに、サブドメインごとのサイトと共通のプログラム（<code>apps/</code>）を置いています。</p>
+
+<h2 id="h2-1">2.1 全体図</h2>
+<figure class="dia">
+<svg viewBox="0 0 760 470" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6f86"/></marker></defs>
+  <!-- 利用者 -->
+  <rect x="10" y="40" width="112" height="110" rx="10" fill="#fbf3ea" stroke="#e0b98a"/>
+  <text x="66" y="66" text-anchor="middle" font-size="12" font-weight="bold" fill="#8a4a07">学生・団体</text>
+  <text x="66" y="88" text-anchor="middle" font-size="10" fill="#444">部屋の予約</text>
+  <text x="66" y="104" text-anchor="middle" font-size="10" fill="#444">届出・名簿の提出</text>
+  <text x="66" y="120" text-anchor="middle" font-size="10" fill="#444">備品の貸出</text>
+  <rect x="10" y="190" width="112" height="110" rx="10" fill="#ecebfd" stroke="#a79ff0"/>
+  <text x="66" y="216" text-anchor="middle" font-size="12" font-weight="bold" fill="#3d32b8">事務局の担当者</text>
+  <text x="66" y="238" text-anchor="middle" font-size="10" fill="#444">各管理画面</text>
+  <text x="66" y="254" text-anchor="middle" font-size="10" fill="#444">（共通アカウント</text>
+  <text x="66" y="270" text-anchor="middle" font-size="10" fill="#444">　でログイン）</text>
+  <!-- XServer -->
+  <rect x="150" y="10" width="420" height="450" rx="12" fill="#f6f7fb" stroke="#b9bdd0" stroke-dasharray="6 4"/>
+  <text x="164" y="32" font-size="12" font-weight="bold" fill="#333">XServer（fit-sc.jp）</text>
+  <g font-size="10.5">
+    <rect x="164" y="44" width="190" height="24" rx="5" fill="#fff" stroke="#e0b98a"/><text x="172" y="61">book　貸し部屋の予約（利用者）</text>
+    <rect x="164" y="72" width="190" height="24" rx="5" fill="#fff" stroke="#e0b98a"/><text x="172" y="89">forms　フォーム（利用者）</text>
+    <rect x="164" y="100" width="190" height="24" rx="5" fill="#fff" stroke="#e0b98a"/><text x="172" y="117">lend　備品貸出（利用者・無人受付）</text>
+    <rect x="164" y="128" width="190" height="24" rx="5" fill="#fff" stroke="#c9ccd8"/><text x="172" y="145">set.book　SwitchBot の Webhook</text>
+    <rect x="164" y="176" width="190" height="24" rx="5" fill="#fff" stroke="#a79ff0"/><text x="172" y="193">admin.book　予約管理</text>
+    <rect x="164" y="204" width="190" height="24" rx="5" fill="#fff" stroke="#a79ff0"/><text x="172" y="221">forms/admin.php　フォーム管理</text>
+    <rect x="164" y="232" width="190" height="24" rx="5" fill="#fff" stroke="#a79ff0"/><text x="172" y="249">kintone　部員名簿・団体管理</text>
+    <rect x="164" y="260" width="190" height="24" rx="5" fill="#fff" stroke="#a79ff0"/><text x="172" y="277">mail　メール作成・一斉送信</text>
+    <rect x="164" y="288" width="190" height="24" rx="5" fill="#fff" stroke="#a79ff0"/><text x="172" y="305">lend/admin.php　備品貸出の管理</text>
+    <rect x="164" y="316" width="190" height="24" rx="5" fill="#fff" stroke="#a79ff0"/><text x="172" y="333">todo　会議・ToDo</text>
+    <rect x="164" y="344" width="190" height="24" rx="5" fill="#fff" stroke="#a79ff0"/><text x="172" y="361">backup　バックアップ管理</text>
+    <rect x="164" y="372" width="190" height="24" rx="5" fill="#fff" stroke="#a79ff0"/><text x="172" y="389">account　共通アカウント管理</text>
+  </g>
+  <text x="164" y="418" font-size="9.5" fill="#666">public_html/＜名前＞ が</text><text x="164" y="434" font-size="9.5" fill="#666">＜名前＞.fit-sc.jp で公開される</text>
+  <!-- apps -->
+  <rect x="372" y="44" width="196" height="180" rx="8" fill="#1d2030"/>
+  <text x="470" y="66" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff">apps/（共通プログラム）</text>
+  <g font-size="9.8" fill="#d8daf0">
+    <text x="384" y="88">config.php（本番の設定・秘密）</text>
+    <text x="384" y="106">共通アカウント・権限</text>
+    <text x="384" y="124">予約・SwitchBot・Google 連携</text>
+    <text x="384" y="142">フォーム・部員名簿（roster）</text>
+    <text x="384" y="160">kintone 連携・メール</text>
+    <text x="384" y="178">備品貸出・ToDo・バックアップ</text>
+    <text x="384" y="196">共通 UI（ui_kit.php）</text>
+    <text x="384" y="214">jobs/（cron で動く処理）</text>
+  </g>
+  <rect x="372" y="240" width="196" height="128" rx="8" fill="#e3eefc" stroke="#8fb4ea"/>
+  <text x="470" y="261" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e63c4">MariaDB 10.5</text>
+  <g font-size="9.8" fill="#333">
+    <text x="384" y="281">fitsc_account（共通アカウント）</text>
+    <text x="384" y="298">fitsc_book（予約）</text>
+    <text x="384" y="315">fitsc_forms（フォーム・名簿）</text>
+    <text x="384" y="332">fitsc_org（kintone管理）</text>
+    <text x="384" y="349">fitsc_lend・mail・backup ほか</text>
+  </g>
+  <rect x="372" y="384" width="196" height="62" rx="8" fill="#fff" stroke="#c9ccd8"/>
+  <text x="470" y="404" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#333">cron（定期実行）</text>
+  <text x="470" y="421" text-anchor="middle" font-size="9.8" fill="#555">名簿の反映（5分ごと）</text>
+  <text x="470" y="437" text-anchor="middle" font-size="9.8" fill="#555">パスコード削除・バックアップ ほか</text>
+  <!-- 外部 -->
+  <g font-size="10.5">
+    <rect x="600" y="30" width="150" height="56" rx="10" fill="#fff" stroke="#8fb4ea"/><text x="675" y="53" text-anchor="middle" font-weight="bold">kintone</text><text x="675" y="71" text-anchor="middle" font-size="9.5" fill="#555">ID7・ID20・ID21・ID22・ID28</text>
+    <rect x="600" y="100" width="150" height="56" rx="10" fill="#fff" stroke="#c9ccd8"/><text x="675" y="123" text-anchor="middle" font-weight="bold">SwitchBot</text><text x="675" y="141" text-anchor="middle" font-size="9.5" fill="#555">キーパッド・ハブ・Webhook</text>
+    <rect x="600" y="170" width="150" height="56" rx="10" fill="#fff" stroke="#c9ccd8"/><text x="675" y="193" text-anchor="middle" font-weight="bold">Google</text><text x="675" y="211" text-anchor="middle" font-size="9.5" fill="#555">共有カレンダー（GAS 経由）</text>
+    <rect x="600" y="240" width="150" height="56" rx="10" fill="#fff" stroke="#c9ccd8"/><text x="675" y="263" text-anchor="middle" font-weight="bold">SMTP</text><text x="675" y="281" text-anchor="middle" font-size="9.5" fill="#555">予約・名簿などの通知メール</text>
+    <rect x="600" y="310" width="150" height="56" rx="10" fill="#fff" stroke="#c9ccd8"/><text x="675" y="333" text-anchor="middle" font-weight="bold">Gmail／Graph</text><text x="675" y="351" text-anchor="middle" font-size="9.5" fill="#555">メール管理の下書き・送信</text>
+  </g>
+  <line x1="568" y1="120" x2="596" y2="62" stroke="#6b6f86" stroke-width="1.4" marker-end="url(#m1)"/>
+  <line x1="568" y1="130" x2="596" y2="128" stroke="#6b6f86" stroke-width="1.4" marker-end="url(#m1)"/>
+  <line x1="568" y1="140" x2="596" y2="196" stroke="#6b6f86" stroke-width="1.4" marker-end="url(#m1)"/>
+  <line x1="568" y1="150" x2="596" y2="266" stroke="#6b6f86" stroke-width="1.4" marker-end="url(#m1)"/>
+  <line x1="568" y1="160" x2="596" y2="336" stroke="#6b6f86" stroke-width="1.4" marker-end="url(#m1)"/>
+  <line x1="122" y1="95" x2="160" y2="84" stroke="#6b6f86" stroke-width="1.4" marker-end="url(#m1)"/>
+  <line x1="122" y1="245" x2="160" y2="260" stroke="#6b6f86" stroke-width="1.4" marker-end="url(#m1)"/>
+  <line x1="354" y1="200" x2="368" y2="170" stroke="#6b6f86" stroke-width="1.4" marker-end="url(#m1)"/>
+  <line x1="470" y1="224" x2="470" y2="236" stroke="#6b6f86" stroke-width="1.4" marker-end="url(#m1)"/>
+</svg>
+<figcaption><b>図2-1</b>システムの全体図（利用者・サイト・共通プログラム・DB・外部サービス）</figcaption>
+</figure>
+
+<h2 id="h2-2">2.2 サイト一覧</h2>
+<table class="t compact">
+  <thead><tr><th>サイト（public_html/）</th><th>役割</th><th>主な DB</th><th>主なコード（apps/）</th></tr></thead>
+  <tbody>
+    <tr><th>book</th><td>貸し部屋の予約（利用者）。利用者向けマニュアル <code>book/manuals/booking_user_manual.pdf</code></td><td>fitsc_book</td><td>reservation_service.php, switchbot_api.php, google_calendar_sync.php</td></tr>
+    <tr><th>admin.book</th><td>予約管理（予約一覧・カレンダー・パスコード・アカウント）</td><td>fitsc_book</td><td>admin_auth.php</td></tr>
+    <tr><th>set.book</th><td>SwitchBot からの Webhook の受け口（画面なし）</td><td>fitsc_book</td><td>switchbot_api.php</td></tr>
+    <tr><th>forms</th><td>フォーム（利用者 <code>/</code>）とフォーム管理（<code>/admin.php</code>）、部員名簿の提出</td><td>fitsc_forms</td><td>forms_core/, forms_module.php, roster_core/</td></tr>
+    <tr><th>kintone</th><td>部員名簿の審査・反映、団体管理、kintone アプリ設定</td><td>fitsc_org（kintone管理）、fitsc_forms（名簿）</td><td>kintone_core/, roster_core/, kintone_registry.php</td></tr>
+    <tr><th>mail</th><td>団体あてメールの作成・テンプレート・送信バッチ・Gmail 下書き・Graph 送信</td><td>fitsc_mail</td><td>mail_core/</td></tr>
+    <tr><th>lend</th><td>備品貸出（利用者・無人受付 kiosk・管理）</td><td>fitsc_lend</td><td>lend_core/</td></tr>
+    <tr><th>todo</th><td>会議・ToDo の管理</td><td>（todo_core の設定）</td><td>todo_core/</td></tr>
+    <tr><th>backup</th><td>バックアップの実行状況・整合性チェック・復元・レポート</td><td>fitsc_backup</td><td>backup_core/, jobs/backup_*.php</td></tr>
+    <tr><th>account</th><td>共通アカウントとサイトごとのロールの管理</td><td>fitsc_account</td><td>account_core/, shared_accounts.php</td></tr>
+    <tr><th>error</th><td>共通エラーページ（400/401/403/404/500/510）</td><td>—</td><td>—</td></tr>
+    <tr><th>assets</th><td>共通デザイン（UI v7）の正本。各サイトへ写して使う</td><td>—</td><td>ui_kit.php, tools/sync_ui_assets.php</td></tr>
+  </tbody>
+</table>
+
+<h2 id="h2-3">2.3 外部サービス</h2>
+<table class="t compact">
+  <thead><tr><th>サービス</th><th>使っている所</th><th>つなぎ方</th><th>止まったときの影響</th></tr></thead>
+  <tbody>
+    <tr><th>kintone</th><td>部員名簿の反映、団体管理、フォームの団体一覧、メール管理の宛先</td><td>REST API ＋ アプリごとの API トークン（kintone管理の「アプリ設定」に暗号化して保存）</td><td>名簿の反映が「失敗」になり自動で再試行。団体一覧は前回の内容で動く</td></tr>
+    <tr><th>SwitchBot</th><td>予約ごとのパスコード発行・期限切れの削除</td><td>SwitchBot API（トークン・シークレットは config.php）、結果は set.book の Webhook</td><td>パスコードが「失敗」。予約管理から再試行</td></tr>
+    <tr><th>Google カレンダー</th><td>部屋の共有カレンダーへの予定の登録</td><td>Google Apps Script（GAS）の Web アプリ経由</td><td>カレンダー連携が「失敗」。予約自体は有効</td></tr>
+    <tr><th>SMTP</th><td>予約の通知、名簿の確認コード・差し戻し・承認のメール</td><td>apps/smtp_mailer.php（設定は config.php）</td><td>メール通知が「失敗」。確認コードが届かないと名簿を提出できない</td></tr>
+    <tr><th>Gmail／Microsoft Graph</th><td>メール管理サイトの下書き作成・送信</td><td>OAuth のアプリ設定（mail サイトの設定画面）</td><td>メール管理から送れない</td></tr>
+  </tbody>
+</table>
+
+<h2 id="h2-4">2.4 定期実行（cron）</h2>
+<p>cron は XServer のサーバーパネルの「cron 設定」で登録しています。コマンドは PHP のバージョンを明示します（例：<code>/usr/bin/php8.2</code>）。</p>
+<table class="t compact cron">
+  <thead><tr><th>処理（apps/jobs/）</th><th>内容</th><th>間隔</th></tr></thead>
+  <tbody>
+    <tr><td><code>roster_kintone_apply.php</code></td><td>accept された部員名簿を kintone へ反映（ID20→ID22→ID21）。1日1回 ID21 の団体情報を ID7 から取り直す</td><td>5分ごと</td></tr>
+    <tr><td><code>switchbot_passcode_cleanup.php</code></td><td>期限切れのパスコードをキーパッドから削除（登録枠が約90件しかないため）。<code>--dry-run</code> で確認だけ</td><td>1時間ごと</td></tr>
+    <tr><td><code>roster_retention_purge.php</code></td><td>旧機能（CSV 取込）で取り込んだ名簿のファイル・データのうち、保存期限を過ぎたものを削除（fitsc_org）。確認コードの古い記録は反映ワーカーが削除する</td><td rowspan="3">サーバーパネルで確認 <span class="req">【要確認】</span></td></tr>
+    <tr><td><code>backup_daily</code> <code>backup_weekly</code> <code>backup_verify</code> <code>backup_integrity_check</code> <code>backup_status_collect</code> <code>backup_alert_check</code> <code>backup_cleanup</code> <code>backup_monthly_report</code></td><td>バックアップの取得・検証・整合性チェック・通知・古いものの削除・月次レポート</td></tr>
+    <tr><td><code>storage_cleanup</code> <code>storage_monthly_report</code></td><td>添付ファイルなどの保存領域の整理と月次レポート</td></tr>
+  </tbody>
+</table>
+<pre><span class="c"># 部員名簿の反映（docs/roster/setup.md より。（アカウント）（ドメイン）は本番の値に置き換える）</span>
+*/5 * * * * /usr/bin/php8.2 /home/（アカウント）/（ドメイン）/apps/jobs/roster_kintone_apply.php >> /home/（アカウント）/（ドメイン）/apps/kintone_core/storage/roster_worker_cron.log 2>&1</pre>
+
+<!-- ===================== 3. 実装の構成 ===================== -->
+<h1 class="chapter" id="h3"><span class="no">3</span>実装の構成</h1>
+<p class="chapter-lead">フレームワークを使わない素の PHP と JavaScript で作っています。サイトの画面は public_html、共通の処理は apps に分けています。</p>
+
+<h2 id="h3-1">3.1 使っている技術</h2>
+<table class="t compact">
+  <thead><tr><th>分野</th><th>使っているもの</th><th>備考</th></tr></thead>
+  <tbody>
+    <tr><th>サーバー</th><td>XServer（共用サーバー）</td><td>サブドメインごとに public_html/＜サイト名＞ を公開</td></tr>
+    <tr><th>言語</th><td>PHP 8.2（本番の cron）、JavaScript（ブラウザ）</td><td>フレームワークなし。<code>declare(strict_types=1)</code>。ローカルの Docker は PHP 8.0 なので、新しい書き方を使うときは本番のバージョンに注意</td></tr>
+    <tr><th>DB</th><td>MariaDB 10.5（PDO）</td><td>サイトごとに DB を分け、認証は fitsc_account に集約</td></tr>
+    <tr><th>ライブラリ</th><td>PHPMailer、HTML Purifier（composer）</td><td><code>composer.json</code>。vendor/ はリポジトリに含めない</td></tr>
+    <tr><th>画面</th><td>共通デザインシステム v7（暗い表示が既定、明るい表示に切替可）</td><td>正本は <code>public_html/assets/ui</code> と <code>apps/ui_kit.php</code></td></tr>
+    <tr><th>ローカル開発</th><td>Docker Compose（Apache＋PHP 8.0、MariaDB 10.5.22）、PHP の内蔵サーバー＋模擬 kintone</td><td><code>compose.yaml</code>、<code>docker/</code>、<code>tests/support/</code></td></tr>
+    <tr><th>AI 開発</th><td>Claude Code（デスクトップアプリ・worktree・PR 単位）</td><td>第5章</td></tr>
+  </tbody>
+</table>
+
+<h2 id="h3-2">3.2 ディレクトリ構成</h2>
+<pre>XServer/                      <span class="c">← リポジトリ（本番では /home/（アカウント）/fit-sc.jp/ に相当）</span>
+├─ apps/                      <span class="c">共通プログラム（Web からは直接見えない場所）</span>
+│  ├─ config.php              <span class="c">本番の設定。DB・SMTP・SwitchBot・kintone など【サーバーにだけ置く・git 管理外】</span>
+│  ├─ config_up.php           <span class="c">設定の形（秘密を含まない雛形）。新しい設定項目はここにも足す</span>
+│  ├─ shared_accounts.php     <span class="c">共通アカウント・ロール</span>
+│  ├─ admin_auth.php          <span class="c">予約管理の権限（viewer / user / admin）</span>
+│  ├─ reservation_service.php, switchbot_api.php, google_calendar_sync.php
+│  ├─ ui_kit.php              <span class="c">共通 UI の PHP 部品</span>
+│  ├─ forms_core/  roster_core/  kintone_core/  mail_core/  lend_core/  todo_core/  backup_core/  account_core/
+│  │   └─ roster_core/migrations/  <span class="c">部員名簿の DB 変更 SQL（001〜003）</span>
+│  └─ jobs/                   <span class="c">cron で動く処理</span>
+├─ public_html/               <span class="c">公開ディレクトリ。サブドメインごとのフォルダー</span>
+│  ├─ assets/ui/              <span class="c">共通デザインの正本</span>
+│  ├─ book/  admin.book/  set.book/  forms/  kintone/  mail/  lend/  todo/  backup/  account/  error/
+├─ docs/roster/               <span class="c">部員名簿連携の設計・設定・運用の文書</span>
+├─ docs/manuals/              <span class="c">この資料と管理画面マニュアル（HTML と PDF）</span>
+├─ tools/                     <span class="c">sync_ui_assets.php（共通 UI を各サイトへ写す）、roster_migration_sql.php</span>
+├─ tests/                     <span class="c">テスト（.gitignore 対象。追加するときは git add -f）</span>
+├─ docker/  compose.yaml      <span class="c">ローカルの開発環境</span>
+└─ composer.json</pre>
+
+<h2 id="h3-3">3.3 共通の仕組み</h2>
+<table class="t compact">
+  <thead><tr><th>仕組み</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><th>共通アカウント</th><td><code>fitsc_account</code> の <code>shared_accounts</code>（アカウント）と <code>shared_account_app_roles</code>（サイト＝app_key ごとのロール）。app_key は account・mail・backup・admin_book・lend・forms・todo・kintone。ロールがないサイトにはログインできない</td></tr>
+    <tr><th>設定</th><td>本番の正本は <code>apps/config.php</code>（git 管理外）。個別の設定ファイルもここを参照する。機能の有効・無効（例：<code>roster.groups.write_enabled</code>）もここで切り替える</td></tr>
+    <tr><th>セキュリティ</th><td>CSRF トークン、ログインのレート制限（<code>apps/rate_limit_*.json</code>）、セッションのバージョン管理、セキュリティヘッダー、アップロードの拡張子・内容の検証、メールの HTML の無害化、予約アクセスコードの伏せ字表示</td></tr>
+    <tr><th>監査ログ</th><td>管理画面の操作は監査ログ（<code>admin_audit_logs</code> など）に記録。個人情報（部員の氏名・電話番号）はログに書かない</td></tr>
+    <tr><th>共通 UI</th><td>正本（<code>public_html/assets/ui</code>）を変えたら <code>php tools/sync_ui_assets.php</code> で各サイトへ写す。CSS の URL にバージョンを付けてキャッシュを切り替える</td></tr>
+  </tbody>
+</table>
+
+<h2 id="h3-4">3.4 部員名簿連携の仕組み</h2>
+<p>いちばん新しく、いちばん複雑な部分です。詳しくは <code>docs/roster/README.md</code>（全体）・<code>setup.md</code>（設定）・<code>runbook.md</code>（運用）・<code>phase2.md</code>（役員）・<code>phase3.md</code>（団体管理）にあります。</p>
+<figure class="dia">
+<svg viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b4fe0"/></marker></defs>
+  <g font-size="10.5">
+    <rect x="8" y="20" width="140" height="70" rx="8" fill="#eef8f4" stroke="#8fd1b9"/><text x="78" y="42" text-anchor="middle" font-weight="bold">forms（団体）</text><text x="78" y="60" text-anchor="middle" font-size="9.5">api/roster.php</text><text x="78" y="76" text-anchor="middle" font-size="9.5">確認コード・下書き・提出</text>
+    <rect x="186" y="20" width="160" height="70" rx="8" fill="#f1effd" stroke="#a79ff0"/><text x="266" y="42" text-anchor="middle" font-weight="bold">kintone（担当者）</text><text x="266" y="60" text-anchor="middle" font-size="9.5">roster_detail.php</text><text x="266" y="76" text-anchor="middle" font-size="9.5">差分・役員の計画・accept</text>
+    <rect x="384" y="20" width="160" height="70" rx="8" fill="#f2f3f7" stroke="#b5b8c8"/><text x="464" y="42" text-anchor="middle" font-weight="bold">反映ジョブ（DB）</text><text x="464" y="60" text-anchor="middle" font-size="9.5">accept と同じトランザクション</text><text x="464" y="76" text-anchor="middle" font-size="9.5">で登録（二重反映を防ぐ）</text>
+    <rect x="582" y="20" width="170" height="70" rx="8" fill="#1d2030"/><text x="667" y="42" text-anchor="middle" font-weight="bold" fill="#fff">ワーカー（cron 5分）</text><text x="667" y="60" text-anchor="middle" font-size="9.5" fill="#d8daf0">期限付きロック・リビジョン確認</text><text x="667" y="76" text-anchor="middle" font-size="9.5" fill="#d8daf0">書込み → 読み戻して照合</text>
+  </g>
+  <line x1="148" y1="55" x2="182" y2="55" stroke="#5b4fe0" stroke-width="1.6" marker-end="url(#m2)"/>
+  <line x1="346" y1="55" x2="380" y2="55" stroke="#5b4fe0" stroke-width="1.6" marker-end="url(#m2)"/>
+  <line x1="544" y1="55" x2="578" y2="55" stroke="#5b4fe0" stroke-width="1.6" marker-end="url(#m2)"/>
+  <g font-size="10.5">
+    <rect x="420" y="128" width="100" height="52" rx="8" fill="#fff" stroke="#8fb4ea"/><text x="470" y="150" text-anchor="middle" font-weight="bold">ID20</text><text x="470" y="167" text-anchor="middle" font-size="9.5">部員名簿</text>
+    <rect x="536" y="128" width="100" height="52" rx="8" fill="#fff" stroke="#8fb4ea"/><text x="586" y="150" text-anchor="middle" font-weight="bold">ID22</text><text x="586" y="167" text-anchor="middle" font-size="9.5">登録者</text>
+    <rect x="652" y="128" width="100" height="52" rx="8" fill="#fff" stroke="#8fb4ea"/><text x="702" y="150" text-anchor="middle" font-weight="bold">ID21</text><text x="702" y="167" text-anchor="middle" font-size="9.5">役員台帳</text>
+    <rect x="186" y="128" width="160" height="52" rx="8" fill="#fff" stroke="#8fb4ea"/><text x="266" y="150" text-anchor="middle" font-weight="bold">ID7 公認団体・組織</text><text x="266" y="167" text-anchor="middle" font-size="9.5">団体管理で変更・登録（→ID28）</text>
+  </g>
+  <line x1="640" y1="90" x2="490" y2="124" stroke="#5b4fe0" stroke-width="1.5" marker-end="url(#m2)"/>
+  <line x1="660" y1="90" x2="590" y2="124" stroke="#5b4fe0" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#m2)"/>
+  <line x1="680" y1="90" x2="700" y2="124" stroke="#5b4fe0" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#m2)"/>
+  <line x1="266" y1="90" x2="266" y2="124" stroke="#5b4fe0" stroke-width="1.5" marker-end="url(#m2)"/>
+  <text x="8" y="140" font-size="9.5" fill="#555">提出の原本・accept・反映の履歴は</text>
+  <text x="8" y="156" font-size="9.5" fill="#555">fitsc_forms の roster_* テーブルに残る</text>
+  <text x="8" y="176" font-size="9.5" fill="#555">点線：役員の書込み対象の団体だけ</text>
+</svg>
+<figcaption><b>図3-1</b>部員名簿連携の処理の流れ（画面・DB・ワーカー・kintone）</figcaption>
+</figure>
+<ul class="dots">
+  <li><strong>安全側に倒す設計</strong>：accept 後に kintone 側が変わっていたら上書きせず「競合」で止まる。書込みの成否が分からないときは「結果確認待ち」にして、読み戻してから判断する。</li>
+  <li><strong>機能の段階的な有効化</strong>：役員の書込み（<code>roster.officers.write_enabled</code>）、ID21 の取り直し（<code>roster.officers.ledger_refresh.enabled</code>）、ID7 への保存（<code>roster.groups.write_enabled</code>）は、どれも既定は無効で、<code>apps/config.php</code> で有効にする。</li>
+  <li><strong>DB の変更</strong>は <code>apps/roster_core/migrations/00N_*.sql</code>。<code>php tools/roster_migration_sql.php --check</code> でスキーマ定義との一致を確かめる。</li>
+</ul>
+
+<!-- ===================== 4. 経緯と状況 ===================== -->
+<h1 class="chapter" id="h4"><span class="no">4</span>開発の経緯と現在の状況</h1>
+<p class="chapter-lead">2026年3月に予約システムから始まり、264 件のコミット（2026年12月4日時点）で現在の形になりました。</p>
+
+<h2 id="h4-1">4.1 開発の経緯</h2>
+<figure class="dia">
+<svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg">
+  <!-- 月ごとのコミット数（棒） -->
+  <g font-size="10">
+    <line x1="40" y1="120" x2="750" y2="120" stroke="#c9ccd8"/>
+    <!-- 10 months: Mar..Dec, width 71 each starting 40 -->
+    <g fill="#c9c4f6">
+      <rect x="50" y="82" width="50" height="38"/>
+      <rect x="121" y="57" width="50" height="63"/>
+      <rect x="192" y="100" width="50" height="20"/>
+      <rect x="263" y="27" width="50" height="93"/>
+      <rect x="334" y="102" width="50" height="18"/>
+      <rect x="405" y="120" width="50" height="0"/>
+      <rect x="476" y="119" width="50" height="1"/>
+      <rect x="547" y="108" width="50" height="12"/>
+      <rect x="618" y="113" width="50" height="7"/>
+      <rect x="689" y="108" width="50" height="12"/>
+    </g>
+    <g fill="#3d32b8" text-anchor="middle">
+      <text x="75" y="77">38</text><text x="146" y="52">63</text><text x="217" y="95">20</text><text x="288" y="22">93</text><text x="359" y="97">18</text><text x="430" y="115">0</text><text x="501" y="114">1</text><text x="572" y="103">12</text><text x="643" y="108">7</text><text x="714" y="103">12</text>
+    </g>
+    <g text-anchor="middle" fill="#333" font-weight="bold">
+      <text x="75" y="136">3月</text><text x="146" y="136">4月</text><text x="217" y="136">5月</text><text x="288" y="136">6月</text><text x="359" y="136">7月</text><text x="430" y="136">8月</text><text x="501" y="136">9月</text><text x="572" y="136">10月</text><text x="643" y="136">11月</text><text x="714" y="136">12月</text>
+    </g>
+    <text x="40" y="14" fill="#666">月ごとのコミット数（2026年）</text>
+  </g>
+  <!-- 出来事 -->
+  <g font-size="9.6">
+    <rect x="44" y="150" width="140" height="138" rx="6" fill="#fbf3ea" stroke="#e0b98a"/>
+    <text x="52" y="168" font-weight="bold" fill="#8a4a07">3〜4月 予約と基盤</text>
+    <text x="52" y="186">・貸し部屋予約（book）</text><text x="52" y="202">・SwitchBot・Google 連携</text><text x="52" y="218">・予約管理と権限</text><text x="52" y="234">・ToDo・備品貸出</text><text x="52" y="250">・フォーム・共通アカウント</text><text x="52" y="266">・エラーページ</text>
+    <rect x="192" y="150" width="140" height="138" rx="6" fill="#eef8f4" stroke="#8fd1b9"/>
+    <text x="200" y="168" font-weight="bold" fill="#0f6e55">5〜6月 拡張と堅牢化</text>
+    <text x="200" y="186">・配布資料・公開期間</text><text x="200" y="202">・レート制限・CSRF 等</text><text x="200" y="218">・メール管理（mail）</text><text x="200" y="234">・バックアップ管理</text><text x="200" y="250">・kintone管理の初期版</text><text x="200" y="266">・共通デザイン</text>
+    <rect x="340" y="150" width="140" height="138" rx="6" fill="#f2f3f7" stroke="#b5b8c8"/>
+    <text x="348" y="168" font-weight="bold" fill="#333">7〜9月 整備</text>
+    <text x="348" y="186">・団体マスタ参照</text><text x="348" y="202">・パスコード自動削除</text><text x="348" y="218">・Docker の開発環境</text><text x="348" y="234">・SwitchBot 再試行</text><text x="348" y="250">・デザイン v5→v6</text>
+    <rect x="488" y="150" width="120" height="138" rx="6" fill="#f1effd" stroke="#a79ff0"/>
+    <text x="496" y="168" font-weight="bold" fill="#3d32b8">10月 刷新</text>
+    <text x="496" y="186">・main へ統合（#1）</text><text x="496" y="202">・共通デザイン v7</text><text x="496" y="218">・全サイトを新デザ</text><text x="496" y="234">　インに（#2）</text>
+    <rect x="616" y="150" width="136" height="138" rx="6" fill="#5b4fe0"/>
+    <text x="624" y="168" font-weight="bold" fill="#fff">11〜12月 部員名簿</text>
+    <g fill="#ecebfd"><text x="624" y="186">・ID20 自動反映（#4）</text><text x="624" y="202">・役員 ID22/ID21</text><text x="624" y="218">　（#6〜#12）</text><text x="624" y="234">・改善（#13〜#17）</text><text x="624" y="250">・団体管理・ID7 保存</text><text x="624" y="266">　（#18・#19）</text></g>
+  </g>
+</svg>
+<figcaption><b>図4-1</b>月ごとのコミット数と主な出来事</figcaption>
+</figure>
+<p>3〜9月は作業ブランチ（branch2）へ直接コミットしていました。10月の PR #1 で main に統合し、それ以降は<strong>機能ごとにブランチを作り、プルリクエスト（PR）でまとめて取り込む</strong>進め方に変えています。PR の多くは Claude Code で作成しています。</p>
+
+<h2 id="h4-2">4.2 プルリクエストの一覧</h2>
+<table class="t compact">
+  <thead><tr><th>PR</th><th>マージ日</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>#1</td><td class="nowrap">2026-10-12</td><td>作業ブランチ（branch2）を main に統合</td></tr>
+    <tr><td>#2</td><td class="nowrap">2026-10-13</td><td>共通デザインシステム v7 を新設し、全サイトを新デザインに作り直す</td></tr>
+    <tr><td>#3</td><td class="nowrap">2026-11-06</td><td>モバイルでサイドバーが背景のぼかしの下に隠れる問題を修正</td></tr>
+    <tr><td>#4</td><td class="nowrap">2026-11-08</td><td><b>部員名簿 第1段階</b>：Forms での提出と、accept 後の kintone ID20 への自動反映</td></tr>
+    <tr><td>#5</td><td class="nowrap">2026-11-09</td><td>kintone管理から旧機能（CSV 取込・団体マスタ・同期）の画面を外す</td></tr>
+    <tr><td>#6</td><td class="nowrap">2026-11-17</td><td><b>第2段階</b>：役員の入力と、ID22／ID21 との比較プレビュー</td></tr>
+    <tr><td>#7</td><td class="nowrap">2026-11-17</td><td><b>第2段階</b>：役員の書込み（ID22／ID21 への段階的な反映・照合・再開・代表者の履歴）</td></tr>
+    <tr><td>#8</td><td class="nowrap">2026-12-02</td><td>試作アプリでの実機確認に合わせ、役員書込みの前提チェックを補強</td></tr>
+    <tr><td>#9</td><td class="nowrap">2026-12-02</td><td>登録者の学籍番号の末尾の空白を kintone と同じく無視して照合</td></tr>
+    <tr><td>#10</td><td class="nowrap">2026-12-02</td><td>接続カードに ID22・ID21 の書込みに必要なトークン権限を表示</td></tr>
+    <tr><td>#11</td><td class="nowrap">2026-12-02</td><td>ID21 の団体情報（活動状況など）を ID7 から定期的に取り直す</td></tr>
+    <tr><td>#12</td><td class="nowrap">2026-12-03</td><td>役員の書込み対象をまとめて指定できるようにする</td></tr>
+    <tr><td>#13</td><td class="nowrap">2026-12-03</td><td>氏名の前後の空白除去で、かな始まり・「一」終わりの名前が化ける不具合を修正</td></tr>
+    <tr><td>#14</td><td class="nowrap">2026-12-03</td><td>団体の画面から kintone・反映の表示をなくし、追加ボタンを一覧の下へ</td></tr>
+    <tr><td>#15</td><td class="nowrap">2026-12-03</td><td>氏名を姓・名に分け、役職をチェックで入力して役員を名簿から決める</td></tr>
+    <tr><td>#16</td><td class="nowrap">2026-12-03</td><td>フォーム管理の基本設定を折りたたみ式にし、種類を作成時に選んで固定</td></tr>
+    <tr><td>#17</td><td class="nowrap">2026-12-03</td><td>差し戻し・承認を団体メールで知らせる</td></tr>
+    <tr><td>#18</td><td class="nowrap">2026-12-03</td><td><b>第3段階 PR1</b>：kintone管理に団体管理（一覧・詳細・代表者の履歴）を追加</td></tr>
+    <tr><td>#19</td><td class="nowrap">2026-12-03</td><td><b>第3段階 PR2</b>：団体管理から ID7 へ基本情報を保存し、団体を登録できるようにする</td></tr>
+  </tbody>
+</table>
+
+<h2 id="h4-3">4.3 現在の状況と残っている作業</h2>
+<table class="t compact">
+  <thead><tr><th>機能</th><th>状況</th><th>メモ</th></tr></thead>
+  <tbody>
+    <tr><td>予約・パスコード・カレンダー</td><td><span class="b ok">運用中</span></td><td>期限切れパスコードの自動削除（毎時）も稼働</td></tr>
+    <tr><td>フォーム・フォーム管理</td><td><span class="b ok">運用中</span></td><td>#16 で基本設定の画面を変更</td></tr>
+    <tr><td>メール管理・備品貸出・ToDo・バックアップ・共通アカウント</td><td><span class="b ok">運用中</span></td><td>個々の運用状況は前任者に確認 <span class="req">【要確認】</span></td></tr>
+    <tr><td>部員名簿 第1段階（ID20 への反映）</td><td><span class="b ok">本番で試行済み</span></td><td>本番での試行は成功</td></tr>
+    <tr><td>部員名簿 第2段階（役員 ID22／ID21）</td><td><span class="b info">実装済み・対象を指定して運用</span></td><td>2027年度に「まとめて指定」で全団体へ広げる予定（#12）</td></tr>
+    <tr><td>部員名簿 第3段階（団体管理）</td><td><span class="b warn">マージ済み・本番の有効化待ち</span></td><td>下のチェックリストの作業が必要</td></tr>
+  </tbody>
+</table>
+<h3>本番で使い始めるための作業（第3段階・ID21 の取り直し）</h3>
+<ul class="chk">
+  <li>kintone で ID7 の API トークンを<strong>閲覧・追加・編集</strong>の権限があるものに作り直し、kintone管理の「アプリ設定」で登録し直す</li>
+  <li>部室（ID28）を app_key <code>club_rooms</code> で登録し、<strong>閲覧・編集</strong>の権限があるトークンを入れる</li>
+  <li>phpMyAdmin で <strong>fitsc_forms</strong> を選び、<code>apps/roster_core/migrations/003_roster_group_admin.sql</code> を実行する</li>
+  <li>本番の <code>apps/config.php</code> で <code>roster.groups.write_enabled</code> を <code>true</code> にする（上の3つより後に）</li>
+  <li>ID21 の団体情報の取り直しを使うなら <code>roster.officers.ledger_refresh.enabled</code> を <code>true</code> にし、翌日の「反映・接続の確認」で結果を見る</li>
+</ul>
+<h3>今後の予定</h3>
+<ul class="dots">
+  <li><strong>2027年度の部員名簿</strong>：年度の初めに名簿フォームの対象年度を切り替え（または新フォームを作成）、役員の書込み対象を「まとめて指定」で全団体に広げる。</li>
+  <li>新しい要望は、PR の説明と <code>docs/</code> の文書に設計と手順を残しながら進める。</li>
+</ul>
+
+<h2 id="h4-4">4.4 知っておくべき制約・技術的な課題</h2>
+<table class="t compact">
+  <thead><tr><th>項目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><th>kintone のルックアップ</th><td>ID7 を変えても、ルックアップでコピーした他アプリ（部員名簿・顧問台帳など）の値は、そのレコードを次に保存するまで古いまま。ID21 は定期の取り直し、ID28 は団体名の変更時に再送で対応している</td></tr>
+    <tr><th>kintone の通知</th><td>API からの更新でも kintone の通知が飛ぶ。大量に更新するときは通知設定を確認する</td></tr>
+    <tr><th>kintone の未知フィールド</th><td>存在しないフィールドコードを送っても kintone はエラーにせず無視することがある。書く前にフィールドの存在を確かめる作りにしている（「反映・接続の確認」）</td></tr>
+    <tr><th>SwitchBot の登録枠</th><td>キーパッド1台にパスコードは約90件まで。登録 ID は一覧 API でしか分からないため、削除は慎重な条件で行っている</td></tr>
+    <tr><th>テストの管理</th><td><code>tests/</code> は .gitignore 対象。新しいテストは <code>git add -f</code> で追加する（忘れると PR に入らない）</td></tr>
+    <tr><th>PHP のバージョン差</th><td>本番は 8.2、Docker は 8.0。本番だけで動く書き方をするとローカルで確認できない</td></tr>
+    <tr><th>手作業のデプロイ</th><td>自動デプロイはない。置き忘れ・置き間違いが起きやすいので、PR の「本番に置くファイル」を必ず使う（第6章）</td></tr>
+    <tr><th>ローカルで動かしにくいサイト</th><td>lend・todo は個別の設定が必要で、模擬環境ではそのまま動かない</td></tr>
+  </tbody>
+</table>
+
+<!-- ===================== 5. AI 開発 ===================== -->
+<h1 class="chapter" id="h5"><span class="no">5</span>AI を使った開発（Claude Code）</h1>
+<p class="chapter-lead">最近の機能（PR #2 以降）は、Claude Code に実装を任せ、人が方針の判断・確認・本番作業を担う形で作っています。</p>
+
+<h2 id="h5-1">5.1 進め方</h2>
+<figure class="dia">
+<svg viewBox="0 0 760 230" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6f86"/></marker></defs>
+  <g font-size="10.5">
+    <rect x="6" y="30" width="112" height="70" rx="8" fill="#fbf3ea" stroke="#e0b98a"/><text x="62" y="52" text-anchor="middle" font-weight="bold" fill="#8a4a07">① 依頼</text><text x="62" y="70" text-anchor="middle" font-size="9.5">目的・困りごと</text><text x="62" y="86" text-anchor="middle" font-size="9.5">完了の条件</text>
+    <rect x="132" y="30" width="112" height="70" rx="8" fill="#f1effd" stroke="#a79ff0"/><text x="188" y="52" text-anchor="middle" font-weight="bold" fill="#3d32b8">② 調査・概要</text><text x="188" y="70" text-anchor="middle" font-size="9.5">AI が設計を説明</text><text x="188" y="86" text-anchor="middle" font-size="9.5">人が確認・質問</text>
+    <rect x="258" y="30" width="112" height="70" rx="8" fill="#f1effd" stroke="#a79ff0"/><text x="314" y="52" text-anchor="middle" font-weight="bold" fill="#3d32b8">③ 実装</text><text x="314" y="70" text-anchor="middle" font-size="9.5">worktree（別作業</text><text x="314" y="86" text-anchor="middle" font-size="9.5">フォルダー）で</text>
+    <rect x="384" y="30" width="112" height="70" rx="8" fill="#f1effd" stroke="#a79ff0"/><text x="440" y="52" text-anchor="middle" font-weight="bold" fill="#3d32b8">④ 確認</text><text x="440" y="70" text-anchor="middle" font-size="9.5">テスト・模擬 kintone</text><text x="440" y="86" text-anchor="middle" font-size="9.5">で画面を確認</text>
+    <rect x="510" y="30" width="112" height="70" rx="8" fill="#f1effd" stroke="#a79ff0"/><text x="566" y="52" text-anchor="middle" font-weight="bold" fill="#3d32b8">⑤ PR</text><text x="566" y="70" text-anchor="middle" font-size="9.5">変更・確認結果・</text><text x="566" y="86" text-anchor="middle" font-size="9.5">本番に置くファイル</text>
+    <rect x="636" y="30" width="118" height="70" rx="8" fill="#fbf3ea" stroke="#e0b98a"/><text x="695" y="52" text-anchor="middle" font-weight="bold" fill="#8a4a07">⑥ レビュー</text><text x="695" y="70" text-anchor="middle" font-size="9.5">人が読んで判断</text><text x="695" y="86" text-anchor="middle" font-size="9.5">マージ</text>
+  </g>
+  <g stroke="#6b6f86" stroke-width="1.6"><line x1="118" y1="65" x2="128" y2="65" marker-end="url(#m3)"/><line x1="244" y1="65" x2="254" y2="65" marker-end="url(#m3)"/><line x1="370" y1="65" x2="380" y2="65" marker-end="url(#m3)"/><line x1="496" y1="65" x2="506" y2="65" marker-end="url(#m3)"/><line x1="622" y1="65" x2="632" y2="65" marker-end="url(#m3)"/></g>
+  <g font-size="10.5">
+    <rect x="384" y="140" width="176" height="62" rx="8" fill="#fbf3ea" stroke="#e0b98a"/><text x="472" y="162" text-anchor="middle" font-weight="bold" fill="#8a4a07">⑦ 本番作業（人）</text><text x="472" y="180" text-anchor="middle" font-size="9.5">ファイル配置・SQL・設定・</text><text x="472" y="195" text-anchor="middle" font-size="9.5">kintone・トークン</text>
+    <rect x="580" y="140" width="174" height="62" rx="8" fill="#e3f5ec" stroke="#a9dcc2"/><text x="667" y="162" text-anchor="middle" font-weight="bold" fill="#138a52">⑧ 本番で確認</text><text x="667" y="180" text-anchor="middle" font-size="9.5">画面・ログ・kintone の</text><text x="667" y="195" text-anchor="middle" font-size="9.5">レコードを確かめる</text>
+  </g>
+  <path d="M695,100 C695,124 520,118 480,136" fill="none" stroke="#6b6f86" stroke-width="1.6" marker-end="url(#m3)"/>
+  <line x1="560" y1="171" x2="576" y2="171" stroke="#6b6f86" stroke-width="1.6" marker-end="url(#m3)"/>
+  <path d="M440,100 C440,120 330,120 320,104" fill="none" stroke="#c22c3c" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#m3)"/>
+  <text x="300" y="132" font-size="9.5" fill="#c22c3c">失敗したら直す</text>
+  <text x="10" y="150" font-size="10" fill="#333" font-weight="bold">人が担うところ</text>
+  <text x="10" y="168" font-size="9.5" fill="#555">・何を作るか・どう動くべきかの判断</text>
+  <text x="10" y="184" font-size="9.5" fill="#555">・概要説明の確認（大きな変更は実装前に）</text>
+  <text x="10" y="200" font-size="9.5" fill="#555">・本番・kintone・秘密情報に触る作業</text>
+  <text x="10" y="216" font-size="9.5" fill="#555">・最終的なレビューとマージ</text>
+</svg>
+<figcaption><b>図5-1</b>Claude Code を使った開発の流れ（茶色は人、紫は AI が主に担う）</figcaption>
+</figure>
+<ol class="steps">
+  <li><strong>依頼する</strong>：何に困っていて、どうなれば完了かを書く。画面の名前や操作の流れ、関係する文書（<code>docs/roster/*.md</code>、過去の PR）を示す。</li>
+  <li><strong>概要を確認する</strong>：大きな変更は、実装の前に AI に「変更の概要（画面・DB・設定・本番作業）」を説明させ、分からない点は質問してから進める。</li>
+  <li><strong>別の作業フォルダーで実装させる</strong>：Claude Code の worktree（ブランチごとの作業フォルダー）を使い、main を直接変えない。1つの PR には1つの目的だけ入れる。</li>
+  <li><strong>確認させる</strong>：テストの実行と、ローカルの開発サーバー（模擬 kintone）での画面の確認まで AI に行わせ、結果を PR に書かせる。</li>
+  <li><strong>PR を読む</strong>：概要・変更内容・DB・確認・<strong>本番で使い始めるまで（ユーザー作業）</strong>・<strong>本番に置くファイル</strong>が書かれているかを確かめる（PR #19 が良い例）。</li>
+  <li><strong>マージして本番へ</strong>：本番の作業は人が行う（第6章）。</li>
+</ol>
+
+<h2 id="h5-2">5.2 頼み方のポイント</h2>
+<table class="t compact">
+  <thead><tr><th>ポイント</th><th>例</th></tr></thead>
+  <tbody>
+    <tr><th>目的と完了の条件を書く</th><td>「差し戻しのときに団体へメールで知らせたい。理由を本文に入れ、送信に失敗しても差し戻しは有効のままにする」</td></tr>
+    <tr><th>既存の文書・PR を示す</th><td>「docs/roster/phase3.md と PR #18 の続きとして」</td></tr>
+    <tr><th>まず説明させる</th><td>「実装の前に、変更する画面・DB・設定・本番の作業を概要で説明して。不明点は質問して」</td></tr>
+    <tr><th>本番に影響する操作を区別させる</th><td>「kintone の本番アプリや本番の DB には触らない。必要な作業は PR の『ユーザー作業』に書いて」</td></tr>
+    <tr><th>確認の方法を指定する</th><td>「テストを追加し、模擬 kintone の開発サーバーで画面を確認して、結果を PR に書いて」</td></tr>
+    <tr><th>言葉づかいを決める</th><td>「画面の文言は利用者に分かる言葉で。専門用語や英語は避ける」</td></tr>
+  </tbody>
+</table>
+
+<h2 id="h5-3">5.3 注意点</h2>
+<div class="box danger"><div class="ttl">絶対に守ること</div>
+<ul>
+  <li><strong>リポジトリは公開</strong>されています。パスワード・API トークン・<code>apps/config.php</code>・個人情報（実在の学生の氏名・学籍番号・メール）をコミットさせない。テストのデータは架空のものにする。</li>
+  <li>本番のデータベース・本番の kintone・SwitchBot・メール送信を、AI に直接操作させない。どうしても必要なときは、内容を説明させ、人が一つずつ確認して許可する。</li>
+  <li>AI が作った SQL は、人が読んでから、<strong>対象の DB を選んだことを確認して</strong>実行する。</li>
+</ul></div>
+<ul class="dots">
+  <li><strong>うのみにしない</strong>：AI の「確認しました」「通過しました」は、テストの出力や画面で裏付けを見る。PR の差分は必ず人が読む。</li>
+  <li><strong>小さく分ける</strong>：大きな機能は PR1（表示だけ）→ PR2（書込み）のように分け、書込みは設定で無効にした状態でマージする（第3段階がこの形）。</li>
+  <li><strong>既定は安全側に</strong>：新しい書込み機能は既定を無効にし、本番の準備ができてから設定で有効にする。</li>
+  <li><strong>文書を残させる</strong>：設計・本番の手順・決めたこと（日付と決めた人）を <code>docs/</code> と PR に書かせる。次の依頼のときの資料になる。</li>
+  <li><strong>会話が長くなったら</strong>：新しいセッションで、文書と PR を示して続きから頼む。</li>
+  <li><strong>費用と時間</strong>：大きな作業は時間と利用量がかかる。急ぎでない調査は小さく区切る。</li>
+</ul>
+
+<h2 id="h5-4">5.4 実際にあった落とし穴</h2>
+<table class="t compact">
+  <thead><tr><th>できごと</th><th>原因</th><th>教訓</th></tr></thead>
+  <tbody>
+    <tr><td>かな始まり・「一」終わりの氏名が化けた（#13）</td><td>前後の空白を消す処理が、マルチバイト文字を1バイトずつ扱っていた</td><td>日本語の文字列は <code>mb_</code> 系の関数や正規表現の <code>u</code> 修飾子で扱う。実在しそうな名前でテストする</td></tr>
+    <tr><td>本番の SQL を別の DB に流しかけた</td><td>phpMyAdmin で選んでいた DB が fitsc_org だった</td><td>SQL を実行する前に、左の一覧で対象の DB（例：fitsc_forms）を選んだことを確かめる</td></tr>
+    <tr><td>学籍番号が一致しない（#9）</td><td>kintone 側の値の末尾に空白があった</td><td>kintone と照合するときは kintone の比較の仕方に合わせる</td></tr>
+    <tr><td>存在しないフィールドへの書込みがエラーにならない</td><td>kintone は未知のフィールドを黙って無視する場合がある</td><td>書く前にフィールドの存在を確認し、書いた後に読み戻す</td></tr>
+    <tr><td>ID7 を変えても他アプリの団体名が古い</td><td>ルックアップのコピーは自動で更新されず、他アプリ更新プラグインも API の保存では動かない</td><td>必要なアプリには再送する処理を作る（ID28）</td></tr>
+    <tr><td>新しいテストが PR に入っていない</td><td><code>tests/</code> が .gitignore 対象</td><td><code>git add -f tests/xxx_test.php</code></td></tr>
+  </tbody>
+</table>
+
+<h2 id="h5-5">5.5 ローカルでの確認</h2>
+<h3>A. Docker で全体を動かす</h3>
+<pre><span class="c"># リポジトリのフォルダーで（.env に DB の初期値を書いておく）</span>
+docker compose up -d
+<span class="c"># http://127.0.0.1:8080/ 。サブドメインは docker/apache/vhosts.conf の *.fit-sc.test を hosts に書いて使う</span></pre>
+<h3>B. 部員名簿・kintone管理を模擬 kintone で動かす</h3>
+<p>PHP の内蔵サーバーと <code>tests/support/</code> のルーター・模擬 kintone（FakeKintone）を使うと、本物の kintone に触らずに名簿の提出から反映までを画面で試せます。本資料と管理画面マニュアルの画面も、この方法で架空のデータを入れて撮影しました。</p>
+<pre><span class="c"># 例：模擬 kintone の状態ファイルを指定して開発サーバーを起動（Windows の PowerShell）</span>
+$env:FITSC_ROSTER_FAKE_STATE = "C:\work\fake_kintone.json"
+php -S 127.0.0.1:8095 -t public_html tests/support/roster_dev_router.php
+<span class="c"># テストの実行（例）</span>
+php tests/roster_workflow_test.php
+php tools/roster_migration_sql.php --check</pre>
+<div class="box note"><div class="ttl">ローカル用の設定</div>ローカルでは、秘密を含まないローカル用の <code>apps/config.php</code>（git 管理外）を作り、DB の接続先をローカルの MariaDB にします。メール送信と Google カレンダーは無効にしておくと安全です。</div>
+
+<!-- ===================== 6. デプロイ ===================== -->
+<h1 class="chapter" id="h6"><span class="no">6</span>サーバーへのデプロイ</h1>
+<p class="chapter-lead">自動デプロイの仕組みはありません。マージした変更を、決まった順番で手作業で本番へ反映します。</p>
+
+<h2 id="h6-1">6.1 全体の流れ</h2>
+<figure class="dia">
+<svg viewBox="0 0 760 150" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6f86"/></marker></defs>
+  <g font-size="10.5">
+    <rect x="4" y="20" width="110" height="74" rx="8" fill="#f2f3f7" stroke="#b5b8c8"/><text x="59" y="42" text-anchor="middle" font-weight="bold">① 準備</text><text x="59" y="60" text-anchor="middle" font-size="9.5">PR の「本番に</text><text x="59" y="75" text-anchor="middle" font-size="9.5">置くファイル」</text>
+    <rect x="130" y="20" width="110" height="74" rx="8" fill="#fdf1dc" stroke="#f0cf95"/><text x="185" y="42" text-anchor="middle" font-weight="bold">② 控え</text><text x="185" y="60" text-anchor="middle" font-size="9.5">今のファイルと</text><text x="185" y="75" text-anchor="middle" font-size="9.5">DB を保存</text>
+    <rect x="256" y="20" width="110" height="74" rx="8" fill="#e3eefc" stroke="#8fb4ea"/><text x="311" y="42" text-anchor="middle" font-weight="bold">③ DB</text><text x="311" y="60" text-anchor="middle" font-size="9.5">phpMyAdmin で</text><text x="311" y="75" text-anchor="middle" font-size="9.5">SQL（DB を確認）</text>
+    <rect x="382" y="20" width="110" height="74" rx="8" fill="#e3eefc" stroke="#8fb4ea"/><text x="437" y="42" text-anchor="middle" font-weight="bold">④ ファイル</text><text x="437" y="60" text-anchor="middle" font-size="9.5">同じパスへ</text><text x="437" y="75" text-anchor="middle" font-size="9.5">上書き配置</text>
+    <rect x="508" y="20" width="110" height="74" rx="8" fill="#e3eefc" stroke="#8fb4ea"/><text x="563" y="42" text-anchor="middle" font-weight="bold">⑤ 設定</text><text x="563" y="60" text-anchor="middle" font-size="9.5">config.php・</text><text x="563" y="75" text-anchor="middle" font-size="9.5">トークン・cron</text>
+    <rect x="634" y="20" width="122" height="74" rx="8" fill="#e3f5ec" stroke="#a9dcc2"/><text x="695" y="42" text-anchor="middle" font-weight="bold">⑥ 確認</text><text x="695" y="60" text-anchor="middle" font-size="9.5">画面・ログ・</text><text x="695" y="75" text-anchor="middle" font-size="9.5">定期実行の結果</text>
+  </g>
+  <g stroke="#6b6f86" stroke-width="1.6"><line x1="114" y1="57" x2="126" y2="57" marker-end="url(#m4)"/><line x1="240" y1="57" x2="252" y2="57" marker-end="url(#m4)"/><line x1="366" y1="57" x2="378" y2="57" marker-end="url(#m4)"/><line x1="492" y1="57" x2="504" y2="57" marker-end="url(#m4)"/><line x1="618" y1="57" x2="630" y2="57" marker-end="url(#m4)"/></g>
+  <text x="380" y="122" text-anchor="middle" font-size="10" fill="#555">③と④の順番は PR の指示に従う。新しいテーブル・列を使うコードは、SQL を先に流してから置く。</text>
+  <text x="380" y="138" text-anchor="middle" font-size="10" fill="#555">新しい機能は「既定は無効」でマージされることが多い。⑤で有効にするのは、③④とトークンの準備が終わってから。</text>
+</svg>
+<figcaption><b>図6-1</b>デプロイの流れ</figcaption>
+</figure>
+
+<h2 id="h6-2">6.2 サーバーのファイル構成</h2>
+<p>リポジトリとサーバーは<strong>同じ構成</strong>です。リポジトリの <code>apps/</code>・<code>public_html/</code> を、サーバーの同じ場所に置きます。</p>
+<pre>/home/（アカウント）/fit-sc.jp/          <span class="c">← XServer のドメインのフォルダー</span>
+├─ apps/                              <span class="c">← リポジトリの apps/ と同じ（公開されない場所）</span>
+│  ├─ config.php                      <span class="c">本番の設定（サーバーにだけある。上書きしない）</span>
+│  ├─ kintone_core/storage/           <span class="c">ログ・暗号鍵など（サーバーで作られる。上書きしない）</span>
+│  └─ …
+├─ public_html/                       <span class="c">← リポジトリの public_html/ と同じ</span>
+│  ├─ book/  admin.book/  forms/  kintone/  …   <span class="c">＝ book.fit-sc.jp など各サブドメイン</span>
+└─ vendor/                            <span class="c">composer のライブラリ（PHPMailer・HTML Purifier）</span></pre>
+<div class="box warn"><div class="ttl">上書きしてはいけないもの</div><code>apps/config.php</code>、<code>apps/*/storage/</code>（ログ・暗号鍵・保存ファイル）、<code>apps/forms_uploads/</code> などの利用者がアップロードしたファイル、<code>apps/rate_limit_*.json</code>。フォルダーごと上書きせず、<strong>PR に書かれたファイルだけ</strong>を置きます。</div>
+
+<h2 id="h6-3">6.3 ファイルを置く</h2>
+<ol class="steps">
+  <li>GitHub で PR を開き、説明の最後の <strong>「本番に置くファイル」</strong> を確認する（新規・変更・適用用 SQL の区別がある）。</li>
+  <li>手元のリポジトリを最新の main にする（<span class="kbd">git switch main</span> → <span class="kbd">git pull</span>）。</li>
+  <li>置く前に、サーバーの同じファイルを控えとしてダウンロードしておく（戻すときに使う）。</li>
+  <li>一覧のファイルを、<strong>同じパス</strong>（例：<code>public_html/kintone/group_edit.php</code> → サーバーの <code>public_html/kintone/group_edit.php</code>）に転送して上書きする。転送の手段 <span class="req">【要確認：FTP ソフト／サーバーパネルのファイルマネージャー／SSH】</span></li>
+  <li>共通 UI（<code>public_html/assets/ui</code>）を変えた PR では、各サイトへ写したファイル（<code>tools/sync_ui_assets.php</code> の結果）も一覧に入っている。すべて置く。</li>
+</ol>
+
+<h2 id="h6-4">6.4 データベースを変更する</h2>
+<ol class="steps">
+  <li>サーバーパネルから <strong>phpMyAdmin</strong> にログインする。</li>
+  <li>変更の前に、対象の DB を<strong>エクスポート</strong>して控えを取る。</li>
+  <li>左の一覧で<strong>対象の DB をクリックして選ぶ</strong>（部員名簿の SQL は <code>fitsc_forms</code>）。画面上部の表示で DB 名を確認する。</li>
+  <li>「SQL」タブに SQL ファイル（例：<code>apps/roster_core/migrations/003_roster_group_admin.sql</code>）の内容を貼り付けるか、「インポート」でファイルを選んで実行する。</li>
+  <li>エラーが出ないこと、テーブル・列が増えたことを「構造」で確認する。</li>
+</ol>
+<div class="box danger"><div class="ttl">DB の取り違えに注意</div>以前、SQL を別の DB（fitsc_org）に流しかけたことがあります。実行の直前に、選んでいる DB の名前を必ず声に出して確認してください。部員名簿の移行 SQL は同じものを2回流しても壊れないように作っていますが、ほかの SQL もそうとは限りません。</div>
+
+<h2 id="h6-5">6.5 設定ファイル・cron</h2>
+<h3>apps/config.php</h3>
+<ul class="dots">
+  <li>サーバー上でだけ編集する（ダウンロード → 編集 → アップロード、またはファイルマネージャーで編集）。編集の前に控えを取る。</li>
+  <li>新しい設定項目は、PR で <code>apps/config_up.php</code>（雛形）に足されている。本番の config.php にも同じ項目を書き足す。</li>
+  <li>例：団体管理の書込みを有効にする（<code>'roster' => ['groups' => ['write_enabled' => true]]</code> の位置は config_up.php の構成に合わせる）。</li>
+  <li>保存した後、該当の画面を開いてエラーにならないことを確認する（PHP の書き間違いがあると、すべてのサイトが止まることがある）。</li>
+</ul>
+<h3>cron</h3>
+<ul class="dots">
+  <li>サーバーパネルの「cron 設定」で追加・変更する。PHP は <code>/usr/bin/php8.2</code> のようにバージョンを明示する。</li>
+  <li>出力をログに残す（<code>&gt;&gt; …/roster_worker_cron.log 2&gt;&amp;1</code>）。</li>
+  <li>部員名簿のワーカーが動いているかは、kintone管理の「反映・接続の確認」の「最終実行」で確かめられる。</li>
+</ul>
+
+<h2 id="h6-6">6.6 反映後の確認と戻し方</h2>
+<h3>反映後の確認</h3>
+<ul class="chk">
+  <li>変えたサイトの画面を開き、エラーにならない（真っ白・500 エラーにならない）</li>
+  <li>PR の「確認」に書かれた操作を、本番で（影響の小さいデータで）試す</li>
+  <li>サーバーパネルのエラーログに新しいエラーが出ていない</li>
+  <li>cron の処理（名簿の反映など）が次の実行で正常に終わる（「反映・接続の確認」・ログ）</li>
+  <li>管理画面のマニュアルに影響する変更なら、<code>docs/manuals/</code> を更新する</li>
+</ul>
+<h3>うまくいかないときの戻し方</h3>
+<ol class="steps">
+  <li>6.3 で取った控えのファイルを、同じパスに置き直す。</li>
+  <li>設定で有効にした機能は、<code>apps/config.php</code> で無効（<code>false</code>）に戻す。多くの新機能はこれだけで元の動きに戻る。</li>
+  <li>DB の変更は、列やテーブルを増やすだけのものが多く、古いコードでもそのまま動く。消す必要があるときは、控えを見ながら慎重に行う。</li>
+  <li>原因を調べ、修正の PR を作ってからやり直す。</li>
+</ol>
+
+<!-- ===================== 7. トラブル ===================== -->
+<h1 class="chapter" id="h7"><span class="no">7</span>トラブル対応の早見表</h1>
+<table class="t compact">
+  <thead><tr><th>症状</th><th>まず見るところ</th><th>主な対応</th></tr></thead>
+  <tbody>
+    <tr><td>サイトが真っ白・500 エラー</td><td>サーバーパネルのエラーログ、直前に置いたファイル・config.php</td><td>直前の変更を控えに戻す（6.6）</td></tr>
+    <tr><td>ログインできない</td><td>共通アカウントの状態とサイトのロール（account）、続けて失敗したことによる制限</td><td>ロールを付ける／時間をおく</td></tr>
+    <tr><td>予約のパスコードが「失敗」</td><td>予約管理のパスコード画面、SwitchBot アプリ（電池・ハブ・登録枠）</td><td>再試行。登録枠がいっぱいなら自動削除の cron を確認</td></tr>
+    <tr><td>カレンダーに予定が入らない</td><td>予約管理の「連携」列、GAS の実行ログ</td><td>GAS の持ち主・権限を確認 <span class="req">【要確認】</span></td></tr>
+    <tr><td>メールが届かない</td><td>予約管理の「メール通知」、名簿の履歴の「通知に失敗」、SMTP の設定</td><td>宛先の誤りを確認、SMTP のアカウントを確認</td></tr>
+    <tr><td>名簿が「反映待ち」のまま進まない</td><td>「反映・接続の確認」の最終実行、cron のログ（<code>roster_worker_cron.log</code>）</td><td>cron の設定と PHP のパスを確認。手動で <code>php apps/jobs/roster_kintone_apply.php</code></td></tr>
+    <tr><td>名簿が「反映失敗」</td><td>提出詳細の失敗理由、<code>kintone_manager.log</code> の <code>[roster]</code> 行</td><td>管理画面マニュアル 3.6 の表のとおり</td></tr>
+    <tr><td>フォームに団体が出ない</td><td>団体管理の「Forms の団体選択」の理由、ID7 の活動状況・格</td><td>ID7 を直して「Forms の団体一覧を更新」</td></tr>
+    <tr><td>確認コードが届かない（名簿）</td><td>団体管理の団体メール、SMTP</td><td>団体メールを直す（変えると古い確認コードは失効する）</td></tr>
+  </tbody>
+</table>
+
+<!-- ===================== 付録 ===================== -->
+<h1 class="chapter" id="h8"><span class="no">付</span>参考資料・ほかのサイトの画面</h1>
+<h2>参考資料</h2>
+<table class="t compact">
+  <thead><tr><th>資料</th><th>場所</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><th>管理画面 利用マニュアル</th><td><code>docs/manuals/admin_manual.pdf</code></td><td>予約管理・フォーム管理・kintone管理の使い方</td></tr>
+    <tr><th>部員名簿連携の文書</th><td><code>docs/roster/</code></td><td>README（全体）・setup（設定）・runbook（運用）・verification（確認コード）・phase2（役員）・phase3（団体管理）</td></tr>
+    <tr><th>プルリクエスト</th><td>GitHub の PR #1〜#19</td><td>各変更の設計・確認結果・本番の作業・置くファイル</td></tr>
+    <tr><th>予約サイトの利用者マニュアル</th><td><code>public_html/book/manuals/booking_user_manual.pdf</code></td><td>利用者向けの予約の方法</td></tr>
+    <tr><th>この資料の元ファイル</th><td><code>docs/manuals/handover.html</code></td><td>Chrome で PDF に書き出して作成。更新したら PDF も作り直す</td></tr>
+  </tbody>
+</table>
+<h2>ほかのサイトの画面</h2>
+<div class="two">
+  <figure class="shot"><div class="frame"><img src="img/m01_account_top.png" alt=""></div><figcaption><b>図A-1</b>共通アカウント管理（account）：アカウントとサイトごとのロール</figcaption></figure>
+  <figure class="shot"><div class="frame"><img src="img/m02_mail_top.png" alt=""></div><figcaption><b>図A-2</b>メール管理（mail）：宛先データ → テンプレート → 作成 → 添付 → Gmail 下書き</figcaption></figure>
+  <figure class="shot"><div class="frame"><img src="img/m05_backup_top.png" alt=""></div><figcaption><b>図A-3</b>バックアップ管理（backup）：実行状況・ストレージ・整合性・アラート</figcaption></figure>
+  <figure class="shot"><div class="frame"><img src="img/m03_lend_login.png" alt=""></div><figcaption><b>図A-4</b>備品貸出（lend）のログイン画面</figcaption></figure>
+</div>
+<div class="box note" style="margin-top:6mm"><div class="ttl">画面について</div>画面はすべてローカルのテスト環境で、架空のデータを入れて撮影しています。実在の団体・人物とは関係ありません。</div>
+
+</body>
+</html>

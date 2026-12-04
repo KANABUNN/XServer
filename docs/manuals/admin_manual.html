@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>総合管理 管理画面 利用マニュアル</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<!-- ===================== 表紙 ===================== -->
+<section class="cover">
+  <div>
+    <div class="brand">FIT-SC 総合管理</div>
+    <div class="band"></div>
+    <h1>管理画面 利用マニュアル</h1>
+    <p class="lead">予約管理（admin.book）・フォーム管理（forms）・kintone管理<br>使い方と画面の項目を、用途別にまとめました</p>
+  </div>
+  <div class="hero"><img src="img/k01_dashboard.png" alt=""></div>
+  <div>
+    <table class="meta">
+      <tr><th>対象</th><td>総合管理で各サイトの管理画面を使う担当者</td></tr>
+      <tr><th>版</th><td>2026年12月版（kintone管理の「団体管理」追加後の画面）</td></tr>
+      <tr><th>画面について</th><td>画面はすべてテスト用のデータで撮影しています。団体名・氏名・メールアドレス・学籍番号は架空のものです。</td></tr>
+      <tr><th>関連資料</th><td>引継ぎ資料（開発状況・システム構成・デプロイ方法）／ 予約サイトの利用者向けマニュアル（book/manuals）</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ===================== 目次 ===================== -->
+<section class="toc">
+  <h1 class="chapter" style="break-before:auto">目次</h1>
+  <ol>
+    <li><a href="#c0"><span class="num">0</span>はじめに</a>
+      <ol>
+        <li><a href="#c0-1">0.1 このマニュアルで扱うサイト</a></li>
+        <li><a href="#c0-2">0.2 やりたいことから探す（用途別の早見表）</a></li>
+        <li><a href="#c0-3">0.3 ログインと共通の操作</a></li>
+        <li><a href="#c0-4">0.4 権限（ロール）とできること</a></li>
+        <li><a href="#c0-5">0.5 色とバッジの見方</a></li>
+      </ol></li>
+    <li><a href="#c1"><span class="num">1</span>予約管理（admin.book）</a>
+      <ol>
+        <li><a href="#c1-1">1.1 予約の流れと画面の構成</a></li>
+        <li><a href="#c1-2">1.2 予約一覧</a></li>
+        <li><a href="#c1-3">1.3 月間カレンダーと日ごとの詳細</a></li>
+        <li><a href="#c1-4">1.4 予約を追加する（窓口・電話で受けた予約）</a></li>
+        <li><a href="#c1-5">1.5 パスコード（SwitchBot）</a></li>
+        <li><a href="#c1-6">1.6 アカウント・ログ</a></li>
+        <li><a href="#c1-7">1.7 状態の意味と困ったとき</a></li>
+      </ol></li>
+    <li><a href="#c2"><span class="num">2</span>フォーム管理（forms）</a>
+      <ol>
+        <li><a href="#c2-1">2.1 フォームの流れと画面の構成</a></li>
+        <li><a href="#c2-2">2.2 フォーム・フォルダーを作る</a></li>
+        <li><a href="#c2-3">2.3 基本設定</a></li>
+        <li><a href="#c2-4">2.4 追加項目（入力欄を作る）</a></li>
+        <li><a href="#c2-5">2.5 回答一覧（確認・状態・書き出し）</a></li>
+        <li><a href="#c2-6">2.6 部員名簿フォーム</a></li>
+        <li><a href="#c2-7">2.7 利用者の画面</a></li>
+      </ol></li>
+    <li><a href="#c3"><span class="num">3</span>kintone管理（部員名簿・団体）</a>
+      <ol>
+        <li><a href="#c3-1">3.1 部員名簿の流れ</a></li>
+        <li><a href="#c3-2">3.2 ダッシュボード</a></li>
+        <li><a href="#c3-3">3.3 名簿の提出・承認（一覧）</a></li>
+        <li><a href="#c3-4">3.4 提出詳細の見方</a></li>
+        <li><a href="#c3-5">3.5 審査する（差し戻し・accept）</a></li>
+        <li><a href="#c3-6">3.6 反映の状態と対応</a></li>
+        <li><a href="#c3-7">3.7 反映・接続の確認</a></li>
+        <li><a href="#c3-8">3.8 団体管理</a></li>
+        <li><a href="#c3-9">3.9 ログ・アプリ設定</a></li>
+        <li><a href="#c3-10">3.10 年度の切り替え</a></li>
+      </ol></li>
+    <li><a href="#c9"><span class="num">付</span>用語集</a></li>
+  </ol>
+</section>
+
+<!-- ===================== 0. はじめに ===================== -->
+<h1 class="chapter" id="c0"><span class="no">0</span>はじめに</h1>
+<p class="chapter-lead">3つの管理画面の役割と、どの画面で何をするかを最初に確認します。</p>
+
+<h2 id="c0-1">0.1 このマニュアルで扱うサイト</h2>
+<table class="t">
+  <thead><tr><th>サイト</th><th>アドレス</th><th>主な用途</th><th>主に使う人</th></tr></thead>
+  <tbody>
+    <tr><th class="tag-book">予約管理</th><td class="nowrap"><code>admin.book.fit-sc.jp</code></td><td>貸し部屋（多目的室・オレンジの部屋）の予約の確認・追加・削除、SwitchBot キーパッドのパスコードの確認と再発行、管理画面のアカウント</td><td>事務局の予約担当</td></tr>
+    <tr><th class="tag-forms">フォーム管理</th><td class="nowrap"><code>forms.fit-sc.jp/admin.php</code></td><td>届出・申請・アンケートのフォームの作成と公開、回答の確認・状態管理・CSV/ZIP 出力、部員名簿フォームの設定</td><td>事務局の各担当</td></tr>
+    <tr><th class="tag-kin">kintone管理</th><td class="nowrap"><code>kintone.fit-sc.jp</code></td><td>部員名簿の審査（差し戻し・accept）と kintone への自動反映の確認、団体（kintone ID7）の基本情報の管理</td><td>名簿・団体の担当</td></tr>
+  </tbody>
+</table>
+<div class="box note"><div class="ttl">利用者側の画面</div>
+各管理画面には、団体・学生が使う「利用者側の画面」があります。予約サイト（<code>book.fit-sc.jp</code>）とフォーム（<code>forms.fit-sc.jp</code>）です。問い合わせに答えるときのために、本書の 1.1 と 2.7 で利用者の画面も紹介します。</div>
+
+<h2 id="c0-2">0.2 やりたいことから探す（用途別の早見表）</h2>
+<table class="t quick compact">
+  <thead><tr><th>やりたいこと</th><th>サイト</th><th>開く画面・操作</th><th>参照</th></tr></thead>
+  <tbody>
+    <tr><td colspan="4" style="background:#fbf3ea;font-weight:bold" class="tag-book">部屋の予約</td></tr>
+    <tr><td>今後の予約や今日の受付を確認する</td><td class="site">予約管理</td><td><span class="path">予約一覧</span>（月・部屋・状態で絞り込み）</td><td>1.2</td></tr>
+    <tr><td>ある日の予約をまとめて見る</td><td class="site">予約管理</td><td><span class="path">月間カレンダー</span> → 日付をクリック</td><td>1.3</td></tr>
+    <tr><td>窓口・電話で受けた予約を登録する</td><td class="site">予約管理</td><td><span class="path">月間カレンダー</span> → <span class="ui">予約を追加</span></td><td>1.4</td></tr>
+    <tr><td>予約を取り消す（枠を空ける）</td><td class="site">予約管理</td><td>日ごとの詳細 → <span class="ui">この予約枠を削除</span></td><td>1.3</td></tr>
+    <tr><td>パスコードが発行されていない予約を直す</td><td class="site">予約管理</td><td><span class="path">パスコード</span> →「要確認のみ」→ <span class="ui">SwitchBot を再試行</span></td><td>1.5</td></tr>
+    <tr><td>予約管理の担当者を追加する</td><td class="site">予約管理</td><td><span class="path">アカウント・ログ</span> → <span class="ui">アカウントを追加</span>（管理者のみ）</td><td>1.6</td></tr>
+    <tr><td colspan="4" style="background:#e9f6f1;font-weight:bold" class="tag-forms">届出・申請・アンケート</td></tr>
+    <tr><td>新しい届出・アンケートを作る</td><td class="site">フォーム管理</td><td><span class="ui">＋ 新しいフォーム</span> →「通常のフォーム」</td><td>2.2</td></tr>
+    <tr><td>受付期間・添付・配布資料を設定する</td><td class="site">フォーム管理</td><td>フォームを選ぶ → <span class="path">基本設定</span></td><td>2.3</td></tr>
+    <tr><td>入力欄（質問）を作る・変える</td><td class="site">フォーム管理</td><td>フォームを選ぶ → <span class="path">追加項目</span></td><td>2.4</td></tr>
+    <tr><td>提出を確認して「対応済」などを付ける</td><td class="site">フォーム管理</td><td><span class="path">回答一覧</span> → 回答を選ぶ → 状態・管理メモ</td><td>2.5</td></tr>
+    <tr><td>回答を Excel で見る・添付をまとめて取る</td><td class="site">フォーム管理</td><td><span class="path">回答一覧</span> → <span class="ui">CSV出力</span> ／ <span class="ui">最新添付をZIPで取得</span></td><td>2.5</td></tr>
+    <tr><td colspan="4" style="background:#efedfd;font-weight:bold" class="tag-kin">部員名簿・団体</td></tr>
+    <tr><td>部員名簿の受付を始める</td><td class="site">フォーム管理</td><td><span class="ui">＋ 新しいフォーム</span> →「部員名簿」→ 基本設定で年度を指定・公開</td><td>2.6</td></tr>
+    <tr><td>提出された部員名簿を承認する</td><td class="site">kintone管理</td><td><span class="path">名簿の提出・承認</span> → 提出を開く → <span class="ui">accept して反映を予約</span></td><td>3.5</td></tr>
+    <tr><td>名簿の不備を団体に直してもらう</td><td class="site">kintone管理</td><td>提出詳細 → 差し戻し理由を書く → <span class="ui">差し戻す</span></td><td>3.5</td></tr>
+    <tr><td>kintone に反映されたか確かめる</td><td class="site">kintone管理</td><td>提出詳細の「kintone への反映」／ <span class="path">反映・接続の確認</span></td><td>3.6, 3.7</td></tr>
+    <tr><td>団体名・団体メールなどを変える</td><td class="site">kintone管理</td><td><span class="path">団体管理</span> → 団体 → <span class="ui">基本情報を変更</span></td><td>3.8</td></tr>
+    <tr><td>新しい団体を登録する</td><td class="site">kintone管理</td><td><span class="path">団体管理</span> → <span class="ui">団体を登録</span></td><td>3.8</td></tr>
+    <tr><td>代表者の交代の履歴を見る・記録する</td><td class="site">kintone管理</td><td>団体の詳細 →「代表者の履歴」</td><td>3.8</td></tr>
+    <tr><td>フォームの団体の選択肢を最新にする</td><td class="site">kintone管理</td><td><span class="path">団体管理</span> → <span class="ui">Forms の団体一覧を更新</span></td><td>3.8</td></tr>
+  </tbody>
+</table>
+
+<h2 id="c0-3">0.3 ログインと共通の操作</h2>
+<p>3つのサイトは<strong>共通アカウント</strong>（同じログインIDとパスワード）でログインします。ただし、サイトごとに<strong>ロール（権限）</strong>が付いていないとログインできません。ロールは共通アカウント管理（<code>account.fit-sc.jp</code>）で管理者が付けます。</p>
+<div class="two">
+  <figure class="shot"><div class="frame"><img src="img/k00_login.png" alt=""></div><figcaption><b>図0-1</b>ログイン画面（kintone管理）</figcaption></figure>
+  <figure class="shot"><div class="frame"><img src="img/f00_login.png" alt=""></div><figcaption><b>図0-2</b>ログイン画面（フォーム管理）</figcaption></figure>
+</div>
+<ul class="dots">
+  <li><strong>ログインID またはメールアドレス</strong>とパスワードを入力して <span class="ui">ログイン</span>。続けて何度も失敗すると、しばらくログインできなくなります（不正ログイン対策）。時間をおいてやり直してください。</li>
+  <li><strong>左のメニュー</strong>で画面を切り替えます。<span class="ui">折りたたむ</span> でメニューを細くできます。スマートフォンでは左上のボタンでメニューを開きます。</li>
+  <li><strong>右上の月のアイコン</strong>で、暗い表示（既定）と明るい表示を切り替えられます。</li>
+  <li>メニューの下に、ログイン中の名前とロールが出ます。使い終わったら <span class="ui">ログアウト</span>。共用のパソコンでは必ずログアウトしてください。</li>
+</ul>
+
+<h2 id="c0-4">0.4 権限（ロール）とできること</h2>
+<table class="t compact">
+  <thead><tr><th>サイト</th><th>ロール</th><th>できること</th></tr></thead>
+  <tbody>
+    <tr><th rowspan="3" class="tag-book">予約管理</th><td class="nowrap">閲覧者（viewer）</td><td>予約一覧・カレンダー・パスコードを見る、一覧の出力</td></tr>
+    <tr><td class="nowrap">編集者（user）</td><td>閲覧者の内容 ＋ 予約の追加・変更・削除、パスコードの再試行</td></tr>
+    <tr><td class="nowrap">管理者（admin）</td><td>編集者の内容 ＋ アカウントの追加・編集、操作ログの確認</td></tr>
+    <tr><th class="tag-forms">フォーム管理</th><td class="nowrap">user ／ admin</td><td>フォームの作成・設定、回答の確認・状態の変更・出力。ロールが付いたアカウントだけがログインできます</td></tr>
+    <tr><th rowspan="3" class="tag-kin">kintone管理</th><td class="nowrap">閲覧者（viewer）</td><td>提出・反映状況・団体の情報を見る</td></tr>
+    <tr><td class="nowrap">担当者（operator）</td><td>閲覧者の内容 ＋ 差し戻し・accept・accept の取り消し・再試行・今すぐ処理、団体の基本情報の変更・団体の登録・Forms の団体一覧の更新・代表者の交代の記録</td></tr>
+    <tr><td class="nowrap">管理者（admin）</td><td>担当者の内容 ＋ アプリ設定（kintone アプリと API トークンの登録）、役員の書込み対象の指定</td></tr>
+  </tbody>
+</table>
+
+<h2 id="c0-5">0.5 色とバッジの見方</h2>
+<p>どの管理画面も、状態を色付きのバッジで表します。色の意味は共通です。</p>
+<table class="t compact">
+  <thead><tr><th>色</th><th>意味</th><th>例</th></tr></thead>
+  <tbody>
+    <tr><td><span class="b ok">緑</span></td><td>完了・正常。対応は不要</td><td>確定、成功、送信済み、反映済み、対応済</td></tr>
+    <tr><td><span class="b info">青</span></td><td>処理中・確認中・情報</td><td>保留、待機中、反映待ち、提出済み・確認中</td></tr>
+    <tr><td><span class="b warn">黄</span></td><td>要確認。担当者が状況を確かめる</td><td>要確認、競合・要確認、メール通知の失敗の警告</td></tr>
+    <tr><td><span class="b ng">赤</span></td><td>失敗・却下。対応が必要なことが多い</td><td>却下、失敗、反映失敗、差戻し</td></tr>
+    <tr><td><span class="b mute">灰</span></td><td>対象外・無効・削除済み</td><td>対象外、無効、削除済み、上書き済み</td></tr>
+  </tbody>
+</table>
+
+<!-- ===================== 1. 予約管理 ===================== -->
+<h1 class="chapter" id="c1"><span class="no">1</span>予約管理（admin.book）</h1>
+<p class="chapter-lead">貸し部屋の予約を確認・登録し、入室用のパスコード（SwitchBot キーパッド）を管理します。</p>
+
+<h2 id="c1-1">1.1 予約の流れと画面の構成</h2>
+<figure class="dia">
+<svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6f86"/></marker></defs>
+  <rect x="10" y="80" width="130" height="78" rx="10" fill="#fbf3ea" stroke="#e0b98a"/>
+  <text x="75" y="106" text-anchor="middle" font-size="13" font-weight="bold" fill="#8a4a07">利用者（団体）</text>
+  <text x="75" y="127" text-anchor="middle" font-size="11" fill="#333">予約サイトで申請</text>
+  <text x="75" y="145" text-anchor="middle" font-size="10" fill="#666">book.fit-sc.jp</text>
+  <rect x="190" y="70" width="150" height="98" rx="10" fill="#ecebfd" stroke="#a79ff0"/>
+  <text x="265" y="98" text-anchor="middle" font-size="13" font-weight="bold" fill="#3d32b8">予約システム</text>
+  <text x="265" y="119" text-anchor="middle" font-size="11" fill="#333">申請を受け付けて登録</text>
+  <text x="265" y="137" text-anchor="middle" font-size="11" fill="#333">確定 ／ 却下</text>
+  <text x="265" y="155" text-anchor="middle" font-size="10" fill="#666">予約データを保存</text>
+  <line x1="140" y1="119" x2="186" y2="119" stroke="#6b6f86" stroke-width="2" marker-end="url(#a1)"/>
+  <rect x="400" y="14" width="170" height="58" rx="10" fill="#fff" stroke="#c9ccd8"/>
+  <text x="485" y="38" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">SwitchBot キーパッド</text>
+  <text x="485" y="58" text-anchor="middle" font-size="10.5" fill="#555">期間付きパスコードを発行</text>
+  <rect x="400" y="90" width="170" height="58" rx="10" fill="#fff" stroke="#c9ccd8"/>
+  <text x="485" y="114" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Google カレンダー</text>
+  <text x="485" y="134" text-anchor="middle" font-size="10.5" fill="#555">部屋の共有カレンダーに登録</text>
+  <rect x="400" y="166" width="170" height="58" rx="10" fill="#fff" stroke="#c9ccd8"/>
+  <text x="485" y="190" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">メール通知</text>
+  <text x="485" y="210" text-anchor="middle" font-size="10.5" fill="#555">利用者と事務局へ</text>
+  <path d="M340,105 C370,80 370,45 396,43" fill="none" stroke="#6b6f86" stroke-width="2" marker-end="url(#a1)"/>
+  <line x1="340" y1="119" x2="396" y2="119" stroke="#6b6f86" stroke-width="2" marker-end="url(#a1)"/>
+  <path d="M340,133 C370,158 370,193 396,195" fill="none" stroke="#6b6f86" stroke-width="2" marker-end="url(#a1)"/>
+  <rect x="616" y="70" width="134" height="98" rx="10" fill="#1d2030"/>
+  <text x="683" y="98" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">予約管理</text>
+  <text x="683" y="118" text-anchor="middle" font-size="10.5" fill="#d8daf0">結果をまとめて確認</text>
+  <text x="683" y="136" text-anchor="middle" font-size="10.5" fill="#d8daf0">追加・削除・再試行</text>
+  <text x="683" y="154" text-anchor="middle" font-size="10" fill="#9fa3c0">admin.book</text>
+  <line x1="572" y1="43" x2="612" y2="100" stroke="#b5b8c8" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <line x1="572" y1="119" x2="612" y2="119" stroke="#b5b8c8" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <line x1="572" y1="195" x2="612" y2="138" stroke="#b5b8c8" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="380" y="244" text-anchor="middle" font-size="10.5" fill="#666">※ 期限が切れたパスコードは、1時間ごとの定期処理でキーパッドから自動で削除されます（キーパッドの登録枠は約90件）。</text>
+</svg>
+<figcaption><b>図1-1</b>予約と、予約管理画面に出る3つの連携</figcaption>
+</figure>
+<p>予約が確定すると、<strong>パスコード発行・カレンダー登録・メール通知</strong>の3つが自動で行われます。予約管理画面では、予約ごとにこの3つが成功したかを確認し、失敗したものを直します。</p>
+
+<figure class="shot" style="--h:900">
+  <div class="frame"><img src="img/b01_dashboard.png" alt="">
+    <span class="pin" style="--px:240;--py:105">1</span>
+    <span class="pin" style="--px:300;--py:98">2</span>
+    <span class="pin" style="--px:705;--py:233">3</span>
+    <span class="pin" style="--px:912;--py:314">4</span>
+    <span class="pin" style="--px:1100;--py:314">5</span>
+    <span class="pin" style="--px:22;--py:719">6</span>
+  </div>
+  <figcaption><b>図1-2</b>予約管理の画面（予約一覧）</figcaption>
+</figure>
+<ol class="legend">
+  <li><span class="n">1</span><span><strong>メニュー</strong>：予約一覧・月間カレンダー・パスコード・アカウント・ログ（管理者のみ）。パスコードの横の数字は要確認の件数です。</span></li>
+  <li><span class="n">2</span><span><strong>集計カード</strong>：今後の確定予約／SwitchBot 要確認／本日の新規受付／未送信メール。要確認や未送信が 0 でないときは、まず中身を確認します。</span></li>
+  <li><span class="n">3</span><span><strong>絞り込み</strong>：利用月・部屋（すべて／多目的室／オレンジ）・予約状態。虫めがねで検索、<span class="ui">クリア</span> で戻します。</span></li>
+  <li><span class="n">4</span><span><strong>連携</strong>：SwitchBot（パスコード）と Google（カレンダー）の結果。</span></li>
+  <li><span class="n">5</span><span><strong>メール通知</strong>：利用者あて・事務局あての送信結果。管理画面から登録してメールアドレスがない予約は「対象外」になります。</span></li>
+  <li><span class="n">6</span><span><strong>予約サイトを開く</strong>：利用者が見る予約サイトを別タブで開きます。</span></li>
+</ol>
+
+<h2 id="c1-2">1.2 予約一覧</h2>
+<p>申請・登録された予約を新しい順に並べた画面です。毎日の確認はこの画面から始めます。</p>
+<table class="t compact">
+  <thead><tr><th>列</th><th>内容</th><th>見るポイント</th></tr></thead>
+  <tbody>
+    <tr><th>利用日・時間</th><td>利用する日と時間帯</td><td>—</td></tr>
+    <tr><th>部屋</th><td>多目的室／オレンジの部屋</td><td>—</td></tr>
+    <tr><th>団体 / メール</th><td>団体名と申請者のメールアドレス</td><td>問い合わせのときの照合に使います</td></tr>
+    <tr><th>状態</th><td>確定・却下・要確認・保留 など（1.7 の表）</td><td><span class="b warn">要確認</span> は連携のどこかが失敗しています</td></tr>
+    <tr><th>パスコード</th><td>発行されたパスコード（一覧では伏せて表示）</td><td>パスコード画面で詳しく見ます</td></tr>
+    <tr><th>連携</th><td>SwitchBot／Google の結果</td><td><span class="b ng">失敗</span> は再試行が必要です</td></tr>
+    <tr><th>メール通知</th><td>利用者／事務局への送信結果</td><td><span class="b ng">失敗</span> のときは利用者へ個別に連絡します</td></tr>
+    <tr><th>受付</th><td>受付番号（#）と受付日時</td><td>—</td></tr>
+  </tbody>
+</table>
+
+<h2 id="c1-3">1.3 月間カレンダーと日ごとの詳細</h2>
+<p>月ごとのカレンダーで、どの日にどの部屋が埋まっているかを見ます。<span class="ui">今月</span> で今月に戻り、<span class="ui">カレンダー</span>／<span class="ui">リスト</span> で表示を切り替えます。</p>
+<figure class="shot"><div class="frame"><img src="img/b02_calendar.png" alt=""></div><figcaption><b>図1-3</b>月間カレンダー</figcaption></figure>
+<p>日付をクリックすると、その日の予約の詳細が開きます。</p>
+<div class="two">
+  <figure class="shot"><div class="frame"><img src="img/b03_day_detail.png" alt=""></div><figcaption><b>図1-4</b>日ごとの詳細（SwitchBot が失敗した例）</figcaption></figure>
+  <figure class="shot"><div class="frame"><img src="img/b05_calendar_list.png" alt=""></div><figcaption><b>図1-5</b>リスト表示</figcaption></figure>
+</div>
+<table class="t compact">
+  <thead><tr><th>日ごとの詳細の項目・ボタン</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><th>利用者メール</th><td>申請者のメールアドレス</td></tr>
+    <tr><th>パスコード</th><td>この予約のパスコード</td></tr>
+    <tr><th>SwitchBot ／ Google</th><td>パスコード発行とカレンダー登録の結果</td></tr>
+    <tr><th><span class="ui">SwitchBot を再試行</span></th><td>パスコードの発行をやり直します（失敗したときだけ）</td></tr>
+    <tr><th><span class="ui">この予約枠を削除</span></th><td>予約を取り消して枠を空けます。<strong>元に戻せません。</strong>利用者への連絡は別途行ってください</td></tr>
+    <tr><th><span class="ui">この日に追加</span></th><td>この日付を入れた状態で「予約を追加」を開きます</td></tr>
+  </tbody>
+</table>
+
+<h2 id="c1-4">1.4 予約を追加する（窓口・電話で受けた予約）</h2>
+<figure class="shot w80"><div class="frame"><img src="img/b04_add_dialog.png" alt=""></div><figcaption><b>図1-6</b>予約を追加</figcaption></figure>
+<ol class="steps">
+  <li><span class="path">月間カレンダー</span> を開き、右上の <span class="ui">予約を追加</span>（または日ごとの詳細の <span class="ui">この日に追加</span>）を押します。</li>
+  <li><strong>利用日</strong>（必須）、<strong>部屋</strong>、<strong>団体名</strong>（必須）、<strong>開始・終了</strong>（15分単位）を入れます。</li>
+  <li><strong>利用者のメールアドレス</strong>は任意です。入れたときだけ利用者へ通知メールが届きます。</li>
+  <li>必要に応じて <strong>Google カレンダーに反映</strong>（部屋の共有カレンダーに予定を追加）と <strong>SwitchBot パスコードを発行</strong>（期間付きのパスコード）を選びます。</li>
+  <li><span class="ui">登録する</span> を押します。一覧に追加され、連携の結果が表示されます。</li>
+</ol>
+<div class="box danger"><div class="ttl">同じ日・同じ部屋の予約は上書きされます</div>管理画面から追加すると、<strong>同じ日・同じ部屋にある既存の予約枠は時間に関係なく置き換えられ</strong>、元の予約は「上書き済み」になります（登録後のメッセージに「既存の予約枠を上書きしました」と出ます）。登録する前に、必ず月間カレンダーでその日の予約を確認し、上書きされる団体には別途連絡してください。</div>
+
+<h2 id="c1-5">1.5 パスコード（SwitchBot）</h2>
+<figure class="shot"><div class="frame"><img src="img/b06_passcode.png" alt=""></div><figcaption><b>図1-7</b>パスコード（要確認の行に「SwitchBot を再試行」が出る）</figcaption></figure>
+<ul class="dots">
+  <li><strong>すべて／要確認のみ</strong>：「要確認のみ」で、発行に失敗したパスコードだけを表示します。</li>
+  <li><strong>有効期間</strong>：パスコードが使える時間です（利用時間の前後を含みます）。</li>
+  <li><strong>SwitchBot</strong>：キーパッドへの登録の結果です（<span class="b info">待機中</span> <span class="b ok">発行済み</span> <span class="b ng">失敗</span> など）。</li>
+  <li><span class="ui">SwitchBot を再試行</span>：失敗した行で押すと、もう一度キーパッドに登録します。</li>
+</ul>
+<div class="box note"><div class="ttl">再試行しても失敗するとき</div>
+<ol>
+  <li>キーパッドの電池切れ・通信（ハブ）の状態を確認します。</li>
+  <li>キーパッドの登録枠（約90件）がいっぱいの可能性があります。期限切れのパスコードは1時間ごとに自動で削除されるので、時間をおいて再試行します。</li>
+  <li>それでも直らないときは、情報担当に連絡します（SwitchBot アプリでの確認が必要です）。</li>
+</ol></div>
+
+<h2 id="c1-6">1.6 アカウント・ログ（管理者のみ）</h2>
+<div class="two">
+  <figure class="shot"><div class="frame"><img src="img/b07_accounts.png" alt=""></div><figcaption><b>図1-8</b>アカウント・ログ</figcaption></figure>
+  <figure class="shot"><div class="frame"><img src="img/b08_account_dialog.png" alt=""></div><figcaption><b>図1-9</b>アカウントを追加</figcaption></figure>
+</div>
+<ul class="dots">
+  <li><strong>アカウント一覧</strong>：表示名・ログインID・メールアドレス・ロール・状態・最終ログイン。<span class="ui">編集</span> でロールや状態を変えます。</li>
+  <li><span class="ui">アカウントを追加</span>：ログインID・表示名・メールアドレス・ロール（閲覧者／編集者／管理者）・状態（有効／無効）・パスワード（10文字以上）を入れて <span class="ui">保存</span>。</li>
+  <li>退職・異動した担当者は削除せず、<strong>状態を「無効」</strong>にします（操作ログの記録を残すため）。</li>
+  <li><strong>操作ログ</strong>：日時・操作・操作者・対象・内容。<span class="ui">内容を表示</span> で変更の中身を見られます。</li>
+</ul>
+
+<h2 id="c1-7">1.7 状態の意味と困ったとき</h2>
+<div class="two">
+<table class="t compact">
+  <thead><tr><th colspan="2">予約の状態</th></tr></thead>
+  <tbody>
+    <tr><td><span class="b ok">確定</span></td><td>予約が成立している</td></tr>
+    <tr><td><span class="b ng">却下</span></td><td>受け付けなかった（重なりなど）</td></tr>
+    <tr><td><span class="b warn">要確認</span></td><td>連携のどこかが失敗。担当者が確認する</td></tr>
+    <tr><td><span class="b info">保留</span></td><td>処理の途中</td></tr>
+    <tr><td><span class="b mute">上書き済み</span></td><td>管理画面からの追加で、同じ日・同じ部屋の枠が置き換えられた</td></tr>
+    <tr><td><span class="b mute">削除済み</span></td><td>管理画面で削除した</td></tr>
+  </tbody>
+</table>
+<table class="t compact">
+  <thead><tr><th colspan="2">連携・通知の状態</th></tr></thead>
+  <tbody>
+    <tr><td><span class="b info">待機中</span></td><td>これから処理する</td></tr>
+    <tr><td><span class="b ok">発行済み</span><br><span class="b ok">成功</span></td><td>パスコードの登録ができた</td></tr>
+    <tr><td><span class="b ok">同期済み</span></td><td>カレンダーに登録できた</td></tr>
+    <tr><td><span class="b ok">送信済み</span></td><td>メールを送った</td></tr>
+    <tr><td><span class="b ng">失敗</span></td><td>処理できなかった（再試行・個別連絡）</td></tr>
+    <tr><td><span class="b mute">対象外</span> <span class="b mute">無効</span></td><td>行わない設定・宛先がない</td></tr>
+  </tbody>
+</table>
+</div>
+<table class="t compact">
+  <thead><tr><th>困ったとき</th><th>確認すること・対応</th></tr></thead>
+  <tbody>
+    <tr><td>集計カードの「SwitchBot 要確認」が 1 以上</td><td><span class="path">パスコード</span> →「要確認のみ」→ <span class="ui">SwitchBot を再試行</span>。直らないときは 1.5 の囲みを確認</td></tr>
+    <tr><td>「未送信メール」が 1 以上／メール通知が失敗</td><td>利用者のメールアドレスの誤りが多い原因です。利用者へ別の手段で予約内容とパスコードを伝えます</td></tr>
+    <tr><td>Google が失敗</td><td>部屋の共有カレンダーに手で予定を入れておき、情報担当に連絡します</td></tr>
+    <tr><td>利用者から「予約できない」と言われた</td><td>カレンダーで同じ時間に予約がないか確認します。予約サイトの使い方は利用者向けマニュアル（予約サイトの「マニュアル」）を案内します</td></tr>
+  </tbody>
+</table>
+<figure class="shot w80"><div class="frame" style="--h:954"><img src="img/b10_public_full.png" alt=""></div><figcaption><b>図1-10</b>参考：利用者が使う予約サイト（book.fit-sc.jp）</figcaption></figure>
+
+<!-- ===================== 2. フォーム管理 ===================== -->
+<h1 class="chapter" id="c2"><span class="no">2</span>フォーム管理（forms）</h1>
+<p class="chapter-lead">届出・申請・アンケートなどのフォームを作って公開し、届いた回答を確認・整理します。部員名簿の受付フォームもここで作ります。</p>
+
+<h2 id="c2-1">2.1 フォームの流れと画面の構成</h2>
+<figure class="dia">
+<svg viewBox="0 0 760 120" xmlns="http://www.w3.org/2000/svg">
+  <g font-size="12">
+    <path d="M6,20 h128 l18,32 l-18,32 h-128 l18,-32 z" fill="#0f8a6a"/>
+    <text x="80" y="48" text-anchor="middle" fill="#fff" font-weight="bold">① 作成</text>
+    <text x="80" y="66" text-anchor="middle" fill="#e3f5ec" font-size="10">種類を選ぶ</text>
+    <path d="M156,20 h128 l18,32 l-18,32 h-128 l18,-32 z" fill="#1a9a78"/>
+    <text x="230" y="48" text-anchor="middle" fill="#fff" font-weight="bold">② 設定</text>
+    <text x="230" y="66" text-anchor="middle" fill="#e3f5ec" font-size="10">基本設定・追加項目</text>
+    <path d="M306,20 h128 l18,32 l-18,32 h-128 l18,-32 z" fill="#2aa985"/>
+    <text x="380" y="48" text-anchor="middle" fill="#fff" font-weight="bold">③ 公開</text>
+    <text x="380" y="66" text-anchor="middle" fill="#e3f5ec" font-size="10">公開・公開期間</text>
+    <path d="M456,20 h128 l18,32 l-18,32 h-128 l18,-32 z" fill="#3bb893"/>
+    <text x="530" y="48" text-anchor="middle" fill="#fff" font-weight="bold">④ 確認</text>
+    <text x="530" y="66" text-anchor="middle" fill="#effaf5" font-size="10">状態・管理メモ</text>
+    <path d="M606,20 h128 l18,32 l-18,32 h-128 l18,-32 z" fill="#4cc7a1"/>
+    <text x="680" y="48" text-anchor="middle" fill="#fff" font-weight="bold">⑤ 書き出し</text>
+    <text x="680" y="66" text-anchor="middle" fill="#effaf5" font-size="10">CSV・添付ZIP</text>
+  </g>
+  <text x="380" y="110" text-anchor="middle" font-size="10.5" fill="#666">部員名簿フォームは ④ 以降を kintone管理で行います（第3章）</text>
+</svg>
+<figcaption><b>図2-1</b>フォームの作成から回答の書き出しまで</figcaption>
+</figure>
+<figure class="shot">
+  <div class="frame"><img src="img/f02_overview.png" alt="">
+    <span class="pin" style="--px:22;--py:92">1</span>
+    <span class="pin" style="--px:300;--py:92">2</span>
+    <span class="pin" style="--px:290;--py:248">3</span>
+    <span class="pin" style="--px:345;--py:86">4</span>
+    <span class="pin" style="--px:1222;--py:31">5</span>
+    <span class="pin" style="--px:930;--py:292">6</span>
+    <span class="pin" style="--px:12;--py:713">7</span>
+  </div>
+  <figcaption><b>図2-2</b>フォーム管理の画面（フォームを選んだときの「概要」）</figcaption>
+</figure>
+<ol class="legend">
+  <li><span class="n">1</span><span><span class="ui">＋ 新しいフォーム</span>：フォームを作ります（2.2）。</span></li>
+  <li><span class="n">2</span><span><strong>フォルダーを作る</strong>：フォームを整理するフォルダーを追加します。</span></li>
+  <li><span class="n">3</span><span><strong>フォルダーとフォームの一覧</strong>：フォームを選ぶと右側に開きます。点の色は公開中（緑）／非公開（灰）。虫めがねで名前を検索できます。</span></li>
+  <li><span class="n">4</span><span><strong>タブ</strong>：概要・基本設定・追加項目・回答一覧。回答一覧の数字は未確認の件数です。部員名簿フォームには「追加項目」がありません。</span></li>
+  <li><span class="n">5</span><span><strong>公開の状態</strong>（公開期間内・公開前・終了・非公開）と、<strong>利用者の画面を開く</strong>ボタン。</span></li>
+  <li><span class="n">6</span><span><strong>回答状況</strong>：状態ごとの件数。押すとその状態で絞り込んだ回答一覧が開きます。</span></li>
+  <li><span class="n">7</span><span>フォームの件数（全体・公開・非公開）と <span class="ui">利用者画面を開く</span>。</span></li>
+</ol>
+
+<h2 id="c2-2">2.2 フォーム・フォルダーを作る</h2>
+<figure class="shot w80"><div class="frame"><img src="img/f06_new_form_dialog.png" alt=""></div><figcaption><b>図2-3</b>新しいフォーム</figcaption></figure>
+<ol class="steps">
+  <li>左上の <span class="ui">＋ 新しいフォーム</span> を押します。</li>
+  <li><strong>フォーム名</strong>（必須）と<strong>保存先フォルダー</strong>を選びます。</li>
+  <li><strong>作成方法</strong>を選びます。<br>「空のフォーム」＝初期設定から作る ／「既存をコピー」＝選んだフォームの設定と追加項目を引き継ぐ（毎年の届出は前年度をコピーすると早い）。</li>
+  <li><strong>フォームの種類</strong>を選びます。<br>「通常のフォーム」＝申請・報告など（日付・添付・追加項目を使える）／「部員名簿」＝団体確認付きの部員名簿の提出（2.6）。</li>
+  <li><span class="ui">作成を開始</span> を押すと、作ったフォームの基本設定が開きます。作った直後は<strong>非公開</strong>です。</li>
+</ol>
+<div class="box warn"><div class="ttl">フォームの種類は後から変えられません</div>種類は作るときに決めて固定されます。間違えたときは、フォームを作り直してください。</div>
+
+<h2 id="c2-3">2.3 基本設定</h2>
+<p>基本設定は、見出しを押すと開く<strong>折りたたみ式</strong>です。閉じている見出しの右に、いまの設定が要約して表示されます。変更したら最後に <span class="ui">設定を保存</span> を押します。</p>
+<figure class="shot w70" style="--h:2258"><div class="frame"><img src="img/f03_settings_full.png" alt=""></div><figcaption><b>図2-4</b>基本設定（すべての見出しを開いた状態）</figcaption></figure>
+<table class="t compact">
+  <thead><tr><th>見出し</th><th>項目</th><th>使い方</th></tr></thead>
+  <tbody>
+    <tr><th rowspan="6">（基本）</th><td>フォーム名</td><td>利用者の画面にも出る名前（必須）</td></tr>
+    <tr><td>URL用の名前</td><td>利用者画面のアドレスの末尾（<code>forms.fit-sc.jp/#この名前</code>）。半角英数字。空欄なら自動で付きます。案内文やポスターに URL を載せるときに決めておくと便利です</td></tr>
+    <tr><td>説明</td><td>フォームの上に出る案内文</td></tr>
+    <tr><td>保存先フォルダー</td><td>管理画面での整理用。利用者には見えません</td></tr>
+    <tr><td>一覧での並び順</td><td>小さい数ほど上に表示</td></tr>
+    <tr><td>利用者画面に公開する</td><td>オンにすると利用者の一覧に出ます。オフなら非公開</td></tr>
+    <tr><th>公開期間</th><td>開始日・時刻／終了日・時刻</td><td>受付の期間。空欄なら常時公開。期間外は利用者の画面で受付が止まります</td></tr>
+    <tr><th>日付入力</th><td>日付入力を表示・必須にする・項目名</td><td>「活動日」「実施日」など日付を1つ入れてもらうとき</td></tr>
+    <tr><th>添付ファイル</th><td>添付を受け付ける・1ファイルの最大サイズ・最大ファイル数・受け付けるファイルの種類</td><td>種類は拡張子をカンマ区切りで（例：<code>pdf,docx,jpg</code>）</td></tr>
+    <tr><th>利用者への配布資料</th><td>表示する・見出し・案内文・ボタンの表示・ファイルを追加</td><td>様式（Word・Excel など）を配るとき。PDF／Office／画像／ZIP／CSV／TXT、1ファイル30MBまで。フォームを一度保存してから追加できます</td></tr>
+    <tr><th>送信時の表示</th><td>送信ボタンの文字・送信後に表示するメッセージ</td><td>送信後に次の手続きを案内するときに使います</td></tr>
+    <tr><th>フォームの削除</th><td><span class="ui">削除</span></td><td>フォームと回答を削除します。<strong>元に戻せません。</strong>受付を止めるだけなら「公開する」をオフにします</td></tr>
+  </tbody>
+</table>
+
+<h2 id="c2-4">2.4 追加項目（入力欄を作る）</h2>
+<figure class="shot w80" style="--h:1642"><div class="frame"><img src="img/f04_fields_full.png" alt=""></div><figcaption><b>図2-5</b>追加項目</figcaption></figure>
+<ol class="steps">
+  <li><span class="path">追加項目</span> タブを開き、<span class="ui">項目を追加</span> を押します。</li>
+  <li><strong>項目名</strong>と<strong>種類</strong>を決めます（下の表）。必要なら <strong>必須</strong> をオンにします。</li>
+  <li>入力例（入力欄に薄く表示する例）・初期値・補足説明を必要に応じて入れます。「選択」「チェック」では<strong>選択肢</strong>を改行またはカンマ区切りで入れます。</li>
+  <li>最後に <span class="ui">項目を保存</span>。</li>
+</ol>
+<table class="t compact">
+  <thead><tr><th>種類</th><th>向いている質問</th><th>種類</th><th>向いている質問</th></tr></thead>
+  <tbody>
+    <tr><td>1行テキスト</td><td>氏名・団体名・場所など短い文</td><td>数値</td><td>人数・金額</td></tr>
+    <tr><td>複数行テキスト</td><td>理由・内容・感想など長い文</td><td>選択</td><td>選択肢から1つを選ぶ</td></tr>
+    <tr><td>日付</td><td>実施日・出発日</td><td>チェック</td><td>当てはまるものを複数選ぶ</td></tr>
+  </tbody>
+</table>
+<div class="box tip"><div class="ttl">ヒント</div>
+<ul>
+  <li>受付中に項目を消すと、その項目の過去の回答が見づらくなります。使わなくなった項目は削除せず <strong>有効</strong> をオフにします。</li>
+  <li>「管理用の名前」は CSV の列名などに使う半角英数字の名前です。空欄なら自動で付きます。</li>
+</ul></div>
+
+<h2 id="c2-5">2.5 回答一覧（確認・状態・書き出し）</h2>
+<figure class="shot w90" style="--h:1424"><div class="frame"><img src="img/f05_responses_full.png" alt=""></div><figcaption><b>図2-6</b>回答一覧（左：回答の一覧、右：選んだ回答の詳細）</figcaption></figure>
+<h3>回答を確認して状態を付ける</h3>
+<ol class="steps">
+  <li><span class="path">回答一覧</span> を開きます。上の状態カード（未確認・確認中…）を押すと、その状態だけに絞り込めます。</li>
+  <li>左の一覧から回答を選ぶと、右に<strong>回答内容</strong>（追加項目の答え・添付ファイル）が表示されます。</li>
+  <li>右上で<strong>状態</strong>を選び、必要なら<strong>管理メモ</strong>（管理者のみ表示。利用者には見えません）を書いて <span class="ui">保存</span>。</li>
+  <li>「履歴」で、提出の履歴（再提出を含む）と状態変更の記録を確認できます。</li>
+</ol>
+<table class="t compact">
+  <thead><tr><th>状態</th><th>使い方の目安</th></tr></thead>
+  <tbody>
+    <tr><td><span class="b info">未確認</span></td><td>届いたばかり。まだ誰も見ていない</td></tr>
+    <tr><td><span class="b acc">確認中</span></td><td>担当者が確認している</td></tr>
+    <tr><td><span class="b warn">保留</span></td><td>確認のための問い合わせ中、書類の到着待ちなど</td></tr>
+    <tr><td><span class="b ok">対応済</span></td><td>処理が終わった</td></tr>
+    <tr><td><span class="b ng">差戻し</span></td><td>不備があり、出し直しを依頼した</td></tr>
+  </tbody>
+</table>
+<h3>絞り込みと書き出し</h3>
+<ul class="dots">
+  <li><strong>キーワード・状態・更新日（から／まで）・表示件数</strong>で絞り込み、<span class="ui">絞り込む</span>。<span class="ui">リセット</span> で元に戻します。</li>
+  <li><span class="ui">CSV出力</span>：回答を CSV（Excel で開ける表）で出力します。</li>
+  <li><span class="ui">最新添付をZIPで取得</span>：各回答の最新の添付ファイルを ZIP にまとめてダウンロードします。</li>
+</ul>
+<div class="box warn"><div class="ttl">個人情報の取扱い</div>CSV や ZIP には個人情報が含まれます。共用のパソコンに保存したままにせず、用が済んだら削除してください。</div>
+
+<h2 id="c2-6">2.6 部員名簿フォーム</h2>
+<p>部員名簿フォームは、団体が kintone の部員名簿（ID20）を読み込んで修正し、提出するための特別なフォームです。<strong>提出の確認・承認は kintone管理で行います</strong>（第3章）。フォーム管理では受付の設定だけを行います。</p>
+<figure class="shot w80" style="--h:1601"><div class="frame"><img src="img/f07_roster_settings_full.png" alt=""></div><figcaption><b>図2-7</b>部員名簿フォームの基本設定</figcaption></figure>
+<table class="t compact">
+  <thead><tr><th>「部員名簿」の項目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><th>対象年度（西暦）</th><td>どの年度の名簿か（必須）。年度が変わったら変更するか、新年度用のフォームを作ります（3.10）</td></tr>
+    <tr><th>電話番号を必須にする部員</th><td>「役職のある在籍・入部の部員」（既定）／「在籍・入部の全員」／「必須にしない」</td></tr>
+    <tr><th>マネージャーも電話番号を必須にする</th><td>オンにすると、マネージャーも電話番号が必須になります</td></tr>
+    <tr><th>役員の登録も受け付ける</th><td>代表者・副代表者・会計長などの役員を名簿から決めて、登録者（ID22）・役員台帳（ID21）にも反映します</td></tr>
+    <tr><th>差し戻し・承認を団体メールで知らせる</th><td>オン（既定）なら、差し戻し・承認のときに団体メールへ自動でメールを送ります</td></tr>
+  </tbody>
+</table>
+<figure class="shot"><div class="frame"><img src="img/f08_roster_responses_full.png" alt=""></div><figcaption><b>図2-8</b>部員名簿フォームの回答一覧（表示のみ。審査は kintone管理へのリンクから）</figcaption></figure>
+
+<h2 id="c2-7">2.7 利用者の画面</h2>
+<p>利用者は <code>forms.fit-sc.jp</code> を開き、左の一覧からフォームを選んで入力します。受付中のフォームには「受付中」、期間外のものには受付終了などの表示が出ます。</p>
+<div class="two">
+  <figure class="shot"><div class="frame"><img src="img/f12_public_standard.png" alt=""></div><figcaption><b>図2-9</b>通常のフォーム（学外活動届の例）</figcaption></figure>
+  <figure class="shot"><div class="frame"><img src="img/f11_public_roster.png" alt=""></div><figcaption><b>図2-10</b>部員名簿フォーム（最初に団体を選び、確認コードで本人確認）</figcaption></figure>
+</div>
+<ul class="dots">
+  <li>部員名簿フォームでは、団体を選ぶと<strong>団体メールに確認コード</strong>が届きます。コードを入れると、その団体の kintone の名簿が読み込まれ、修正して提出できます。団体メールは kintone管理の団体管理（3.8）で管理しています。</li>
+  <li>団体の画面には、提出の状態として <strong>確認中・承認済み・差し戻し</strong> だけが出ます。kintone への反映の状況は団体には見えません。</li>
+</ul>
+
+<!-- ===================== 3. kintone管理 ===================== -->
+<h1 class="chapter" id="c3"><span class="no">3</span>kintone管理（部員名簿・団体）</h1>
+<p class="chapter-lead">フォームで提出された部員名簿を審査し、kintone へ自動で反映します。kintone の団体（ID7）の基本情報もここで管理します。</p>
+
+<h2 id="c3-1">3.1 部員名簿の流れ</h2>
+<figure class="dia">
+<svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b4fe0"/></marker>
+  <marker id="a3r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c22c3c"/></marker></defs>
+  <!-- レーン -->
+  <g font-size="11.5" font-weight="bold">
+    <rect x="0" y="0" width="760" height="64" fill="#f6f3ee"/><text x="12" y="37" fill="#8a4a07">団体</text>
+    <rect x="0" y="64" width="760" height="64" fill="#eef8f4"/><text x="12" y="101" fill="#0f6e55">フォーム</text>
+    <rect x="0" y="128" width="760" height="70" fill="#f1effd"/><text x="12" y="160" fill="#3d32b8">kintone管理</text><text x="12" y="176" fill="#3d32b8" font-weight="normal" font-size="10">（担当者）</text>
+    <rect x="0" y="198" width="760" height="64" fill="#f2f3f7"/><text x="12" y="227" fill="#333">反映ワーカー</text><text x="12" y="243" fill="#555" font-weight="normal" font-size="10">（5分ごと）</text>
+    <rect x="0" y="262" width="760" height="68" fill="#eaf1fb"/><text x="12" y="300" fill="#1e63c4">kintone</text>
+  </g>
+  <line x1="92" y1="0" x2="92" y2="330" stroke="#d0d3de"/>
+  <!-- 団体 -->
+  <rect x="104" y="14" width="130" height="38" rx="8" fill="#fff" stroke="#e0b98a"/><text x="169" y="31" text-anchor="middle" font-size="10.5">団体を選び確認コード</text><text x="169" y="45" text-anchor="middle" font-size="10" fill="#666">（団体メールに届く）</text>
+  <rect x="104" y="78" width="130" height="38" rx="8" fill="#fff" stroke="#8fd1b9"/><text x="169" y="95" text-anchor="middle" font-size="10.5">kintone の名簿を読込み</text><text x="169" y="109" text-anchor="middle" font-size="10" fill="#666">修正・役員を決めて提出</text>
+  <line x1="169" y1="52" x2="169" y2="74" stroke="#5b4fe0" stroke-width="1.6" marker-end="url(#a3)"/>
+  <!-- 審査 -->
+  <rect x="262" y="140" width="128" height="46" rx="8" fill="#fff" stroke="#a79ff0"/><text x="326" y="160" text-anchor="middle" font-size="10.5" font-weight="bold">差分を確認</text><text x="326" y="176" text-anchor="middle" font-size="10" fill="#666">kintone の現在値と比較</text>
+  <path d="M234,97 C255,97 250,163 258,163" fill="none" stroke="#5b4fe0" stroke-width="1.6" marker-end="url(#a3)"/>
+  <rect x="420" y="134" width="112" height="26" rx="13" fill="#fbe5e8" stroke="#efb3bb"/><text x="476" y="151" text-anchor="middle" font-size="10.5" fill="#c22c3c" font-weight="bold">差し戻す</text>
+  <rect x="420" y="166" width="112" height="26" rx="13" fill="#5b4fe0"/><text x="476" y="183" text-anchor="middle" font-size="10.5" fill="#fff" font-weight="bold">accept</text>
+  <line x1="390" y1="155" x2="416" y2="148" stroke="#5b4fe0" stroke-width="1.4" marker-end="url(#a3)"/>
+  <line x1="390" y1="170" x2="416" y2="178" stroke="#5b4fe0" stroke-width="1.4" marker-end="url(#a3)"/>
+  <path d="M476,134 C476,40 300,30 238,30" fill="none" stroke="#c22c3c" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a3r)"/>
+  <text x="386" y="26" text-anchor="middle" font-size="10" fill="#c22c3c">理由を団体メールへ → 団体が直して再提出</text>
+  <text x="600" y="150" font-size="10" fill="#3d32b8">承認を団体メールへ</text>
+  <line x1="532" y1="154" x2="594" y2="147" stroke="#a79ff0" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <!-- ワーカー -->
+  <rect x="420" y="210" width="150" height="40" rx="8" fill="#fff" stroke="#b5b8c8"/><text x="495" y="227" text-anchor="middle" font-size="10.5" font-weight="bold">kintone へ書込み</text><text x="495" y="242" text-anchor="middle" font-size="10" fill="#666">読み戻して内容を照合</text>
+  <line x1="476" y1="192" x2="476" y2="206" stroke="#5b4fe0" stroke-width="1.6" marker-end="url(#a3)"/>
+  <!-- kintone -->
+  <rect x="300" y="276" width="140" height="40" rx="8" fill="#fff" stroke="#8fb4ea"/><text x="370" y="293" text-anchor="middle" font-size="10.5" font-weight="bold">ID20 部員名簿</text><text x="370" y="308" text-anchor="middle" font-size="9.5" fill="#666">団体ごとに1件</text>
+  <rect x="460" y="276" width="130" height="40" rx="8" fill="#fff" stroke="#8fb4ea"/><text x="525" y="293" text-anchor="middle" font-size="10.5" font-weight="bold">ID22 登録者</text><text x="525" y="308" text-anchor="middle" font-size="9.5" fill="#666">役員の個人情報</text>
+  <rect x="610" y="276" width="140" height="40" rx="8" fill="#fff" stroke="#8fb4ea"/><text x="680" y="293" text-anchor="middle" font-size="10.5" font-weight="bold">ID21 役員台帳</text><text x="680" y="308" text-anchor="middle" font-size="9.5" fill="#666">代表者・会計長など</text>
+  <line x1="460" y1="250" x2="400" y2="272" stroke="#5b4fe0" stroke-width="1.6" marker-end="url(#a3)"/>
+  <line x1="510" y1="250" x2="520" y2="272" stroke="#5b4fe0" stroke-width="1.6" marker-end="url(#a3)" stroke-dasharray="5 3"/>
+  <line x1="560" y1="250" x2="650" y2="272" stroke="#5b4fe0" stroke-width="1.6" marker-end="url(#a3)" stroke-dasharray="5 3"/>
+  <text x="104" y="300" font-size="9.5" fill="#555">点線：役員の書込み対象に</text>
+  <text x="104" y="314" font-size="9.5" fill="#555">指定した団体だけ（3.7）</text>
+  <rect x="600" y="208" width="150" height="44" rx="6" fill="#fff" stroke="#d0d3de"/><text x="675" y="226" text-anchor="middle" font-size="9.5" fill="#555">急ぐときは提出詳細の</text><text x="675" y="241" text-anchor="middle" font-size="9.5" fill="#555">「今すぐ処理」</text>
+</svg>
+<figcaption><b>図3-1</b>部員名簿の提出から kintone への反映まで</figcaption>
+</figure>
+<ul class="dots">
+  <li><strong>承認の正本は kintone管理だけ</strong>です。フォーム管理の回答一覧は表示のみです。</li>
+  <li>accept すると、その版の内容が固定され、<strong>5分ごとの定期実行（反映ワーカー）</strong>が kintone へ書き込みます。書いた後に読み戻して、内容が一致するかまで確かめます。</li>
+  <li>accept した後に kintone 側で名簿が変わっていた場合は、上書きせずに「競合」で止まります（3.6）。</li>
+</ul>
+
+<h2 id="c3-2">3.2 ダッシュボード</h2>
+<figure class="shot"><div class="frame"><img src="img/k01_dashboard.png" alt=""></div><figcaption><b>図3-2</b>ダッシュボード</figcaption></figure>
+<table class="t compact">
+  <thead><tr><th>欄</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><th>上の集計</th><td><b>確認待ち</b>（審査していない提出）／<b>反映待ち</b>／<b>失敗・競合・結果確認待ち</b>（担当者の対応が必要）／<b>反映済み</b></td></tr>
+    <tr><th>部員名簿の流れ</th><td>団体が提出 → 差分の確認 → 差し戻し／accept → 自動反映 の流れの図</td></tr>
+    <tr><th>対応が必要な提出</th><td>確認待ちや競合の提出。押すと提出詳細が開きます。<span class="ui">すべて見る</span> で一覧へ</td></tr>
+    <tr><th>反映・接続</th><td>反映ワーカーの稼働状況・最終実行、団体一覧（ID7）の件数と最終更新。<span class="ui">詳細</span> で「反映・接続の確認」へ</td></tr>
+  </tbody>
+</table>
+<div class="box tip"><div class="ttl">毎日の確認</div>「確認待ち」と「失敗・競合・結果確認待ち」が 0 になっていれば対応は不要です。反映ワーカーの最終実行が数分以内であることも見ておきます（止まっているときは情報担当へ）。</div>
+
+<h2 id="c3-3">3.3 名簿の提出・承認（一覧）</h2>
+<figure class="shot" style="--h:943"><div class="frame"><img src="img/k02_roster_list.png" alt=""></div><figcaption><b>図3-3</b>名簿の提出・承認</figcaption></figure>
+<ul class="dots">
+  <li>上の集計カード（確認待ち・反映待ち・反映済み・差し戻し・失敗など）を押すと、その状態で絞り込みます。</li>
+  <li>年度・状態・団体名で絞り込み、<span class="ui">絞り込む</span>。</li>
+  <li>列は <b>団体</b>（団体名と識別記号）／<b>年度・フォーム</b>／<b>最新の提出</b>（第何版・提出者・日時）／<b>審査</b>／<b>反映</b>／<b>更新</b>。行を押すと提出詳細が開きます。</li>
+</ul>
+<table class="t compact">
+  <thead><tr><th>審査の状態</th><th>意味</th><th>団体の画面での表示</th></tr></thead>
+  <tbody>
+    <tr><td><span class="b info">提出済み・確認中</span></td><td>審査していない</td><td>確認中</td></tr>
+    <tr><td><span class="b ng">差し戻し</span></td><td>理由を付けて修正を依頼した</td><td>差し戻し（理由が表示される）</td></tr>
+    <tr><td><span class="b ok">accept済み</span></td><td>承認して反映を予約した</td><td>承認済み</td></tr>
+    <tr><td><span class="b mute">再提出により置換</span></td><td>団体が新しい版を出したので古い版になった</td><td>再提出済み</td></tr>
+  </tbody>
+</table>
+
+<h2 id="c3-4">3.4 提出詳細の見方</h2>
+<p>提出を開くと、上から「提出の概要」「kintone の現在の名簿との差分」「登録者・役員台帳との比較」「審査」「部員一覧」「履歴」の順に並びます（図は確認待ちの提出の例）。</p>
+<figure class="shot" style="--y:0;--h:830">
+  <div class="frame"><img src="img/k03_detail_review_full.png" alt="">
+    <span class="pin" style="--px:282;--py:105">1</span>
+    <span class="pin" style="--px:282;--py:173">2</span>
+    <span class="pin" style="--px:282;--py:343">3</span>
+    <span class="pin" style="--px:296;--py:432">4</span>
+    <span class="pin" style="--px:396;--py:520">5</span>
+    <span class="pin" style="--px:868;--py:505">6</span>
+  </div>
+  <figcaption><b>図3-4</b>提出詳細（上部：提出の概要と差分）</figcaption>
+</figure>
+<ol class="legend">
+  <li><span class="n">1</span><span><strong>状態と団体メール</strong>：審査・反映の状態。団体メールは一部を伏せて表示します。右上の <span class="ui">提出一覧</span>・<span class="ui">団体の詳細</span> で移動できます。</span></li>
+  <li><span class="n">2</span><span><strong>第N版の提出</strong>：提出日時・提出者・人数（在籍・入部／卒部・退部）。団体が kintone の名簿を読み込んだか、電話番号の必須範囲もここに出ます。</span></li>
+  <li><span class="n">3</span><span><strong>kintone の現在の名簿との差分</strong>：いま kintone（ID20）にある名簿と比べた結果。レコードID とリビジョン（版の番号）も出ます。</span></li>
+  <li><span class="n">4</span><span><strong>差分の件数</strong>：追加・変更・うち状態変更・変更なし・提出外の既存行（kintone にあるが提出に含まれない行。残ります）。</span></li>
+  <li><span class="n">5</span><span><strong>区分</strong>：<span class="b ok">追加</span> 新しい部員 ／ <span class="b info">変更</span> 既存の部員の変更。</span></li>
+  <li><span class="n">6</span><span><strong>変更内容</strong>：「kintone の現在値 → 提出」。<strong>赤字</strong>の項目は、団体が名簿を読み込んだ後に kintone 側で変わった項目です。accept すると提出の内容で上書きされます。「学籍番号の訂正」は別人との入れ替えでないか確認します。</span></li>
+</ol>
+
+<figure class="shot" style="--y:830;--h:1250">
+  <div class="frame"><img src="img/k03_detail_review_full.png" alt="">
+    <span class="pin" style="--px:282;--py:865">7</span>
+    <span class="pin" style="--px:300;--py:1177">8</span>
+    <span class="pin" style="--px:990;--py:1215">9</span>
+    <span class="pin" style="--px:668;--py:1700">10</span>
+  </div>
+  <figcaption><b>図3-5</b>提出詳細（中部：登録者・役員台帳との比較。役員の書込み対象の団体だけに出ます）</figcaption>
+</figure>
+<ol class="legend" start="7">
+  <li><span class="n">7</span><span><strong>登録者・役員台帳との比較</strong>：登録者（ID22）・役員台帳（ID21）の現在値と比べた結果。<span class="b ok">書込み対象</span> なら accept で役員も反映されます。解消が必要な項目があると、ここに理由が出て accept できません。</span></li>
+  <li><span class="n">8</span><span><strong>役員枠</strong>：代表者・副代表者1・会計長（<span class="b ng">必須</span>）、副代表者2・副会計長・総務。「現在の役員台帳」と「提出」を並べます。</span></li>
+  <li><span class="n">9</span><span><strong>操作</strong>：<span class="b mute">維持</span> 変わらない ／ <span class="b info">新しく設定</span> 空席に人を入れる ／ 交代 ／ <span class="b mute">空席のまま</span>。代表者が変わるときは「代表者の履歴」（3.8）にも残ります。</span></li>
+  <li><span class="n">10</span><span><strong>登録者（ID22）との照合</strong>：<span class="b ok">既存の登録者を参照</span> ／ <span class="b info">新規登録</span>。学籍番号で照合し、登録者の内容（メール・学科・区分など）を表示します。</span></li>
+</ol>
+
+<figure class="shot" style="--y:2080;--h:998">
+  <div class="frame"><img src="img/k03_detail_review_full.png" alt="">
+    <span class="pin" style="--px:282;--py:2173">11</span>
+    <span class="pin" style="--px:440;--py:2388">12</span>
+    <span class="pin" style="--px:1082;--py:2395">13</span>
+    <span class="pin" style="--px:282;--py:2486">14</span>
+    <span class="pin" style="--px:282;--py:2902">15</span>
+  </div>
+  <figcaption><b>図3-6</b>提出詳細（下部：審査・部員一覧・履歴）</figcaption>
+</figure>
+<ol class="legend" start="11">
+  <li><span class="n">11</span><span><strong>差し戻し理由</strong>：差し戻すときに必須。団体の提出画面に「第N版への差し戻し理由」として表示され、同じ文面が団体メールにも届きます。</span></li>
+  <li><span class="n">12</span><span><span class="ui">差し戻す</span>：理由を付けて団体に修正を依頼します。</span></li>
+  <li><span class="n">13</span><span><span class="ui">accept して反映を予約</span>：この版の内容を固定して、kintone への反映を予約します。</span></li>
+  <li><span class="n">14</span><span><strong>第N版の部員一覧</strong>：提出された全員（状態・氏名・学籍番号・役職・電話番号・団体メールの使用・HP更新・kintone の行）。</span></li>
+  <li><span class="n">15</span><span><strong>履歴</strong>：「審査・操作の履歴」（提出・差し戻し・accept・取り消し・メール通知の失敗など）と「反映の履歴」。</span></li>
+</ol>
+
+<h2 id="c3-5">3.5 審査する（差し戻し・accept）</h2>
+<ol class="steps">
+  <li><span class="path">名簿の提出・承認</span> で「確認待ち」を押し、提出を開きます。</li>
+  <li>「kintone の現在の名簿との差分」で、追加・変更・状態変更（卒部・退部など）・学籍番号の訂正・提出に含まれない既存行を確認します。赤字の項目（kintone 側で変わった項目）に特に注意します。</li>
+  <li>役員の書込み対象の団体なら、「登録者・役員台帳との比較」で役員の交代や新規登録が正しいか確認します。</li>
+  <li><strong>問題があるとき</strong>：差し戻し理由に、どの行の何を直してほしいかを具体的に書き、<span class="ui">差し戻す</span>。<br><span class="muted small">例：3行目の学籍番号が誤っています。在籍者の電話番号（部長）が未入力です。</span></li>
+  <li><strong>問題がないとき</strong>：<span class="ui">accept して反映を予約</span>。次の定期実行（5分ごと）で kintone に反映されます。</li>
+</ol>
+<figure class="shot" style="--h:989"><div class="frame"><img src="img/k06_detail_returned_full.png" alt=""></div><figcaption><b>図3-7</b>差し戻した提出（理由が表示され、団体の再提出を待つ）</figcaption></figure>
+<div class="box note"><div class="ttl">団体メールでの通知</div>
+フォームの設定「差し戻し・承認を団体メールで知らせる」がオン（既定）なら、差し戻し・accept の直後に団体メールへメールが届きます。差し戻しのメールには理由が入ります。承認のメールには kintone への反映の状況は入りません。accept の取り消しではメールを送りません。<br>
+送れなかったとき（団体メールが未登録・送信エラー）も差し戻し・accept は有効です。操作後のメッセージが黄色の警告になり、履歴に「団体メールへの通知に失敗」が残るので、必要なら団体へ別に連絡します。</div>
+
+<h2 id="c3-6">3.6 反映の状態と対応</h2>
+<figure class="dia">
+<svg viewBox="0 0 760 210" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6f86"/></marker></defs>
+  <rect x="8" y="80" width="104" height="44" rx="10" fill="#e3eefc" stroke="#8fb4ea"/><text x="60" y="100" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#1e63c4">accept</text><text x="60" y="115" text-anchor="middle" font-size="9.5" fill="#555">担当者</text>
+  <rect x="146" y="80" width="104" height="44" rx="10" fill="#e3eefc" stroke="#8fb4ea"/><text x="198" y="100" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#1e63c4">反映待ち</text><text x="198" y="115" text-anchor="middle" font-size="9.5" fill="#555">次の定期実行を待つ</text>
+  <rect x="284" y="80" width="104" height="44" rx="10" fill="#e3eefc" stroke="#8fb4ea"/><text x="336" y="100" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#1e63c4">反映中</text><text x="336" y="115" text-anchor="middle" font-size="9.5" fill="#555">ワーカーが処理</text>
+  <line x1="112" y1="102" x2="142" y2="102" stroke="#6b6f86" stroke-width="1.8" marker-end="url(#a4)"/>
+  <line x1="250" y1="102" x2="280" y2="102" stroke="#6b6f86" stroke-width="1.8" marker-end="url(#a4)"/>
+  <rect x="470" y="6" width="130" height="40" rx="10" fill="#e3f5ec" stroke="#a9dcc2"/><text x="535" y="24" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#138a52">反映済み</text><text x="535" y="38" text-anchor="middle" font-size="9.5" fill="#555">読み戻して一致を確認</text>
+  <rect x="470" y="58" width="130" height="40" rx="10" fill="#fbe5e8" stroke="#efb3bb"/><text x="535" y="76" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#c22c3c">反映失敗</text><text x="535" y="90" text-anchor="middle" font-size="9.5" fill="#555">原因を直して再試行</text>
+  <rect x="470" y="110" width="130" height="40" rx="10" fill="#fdf1dc" stroke="#f0cf95"/><text x="535" y="128" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#a86400">競合・要確認</text><text x="535" y="142" text-anchor="middle" font-size="9.5" fill="#555">取り消して見直す</text>
+  <rect x="470" y="162" width="130" height="40" rx="10" fill="#eef0f4" stroke="#c9ccd8"/><text x="535" y="180" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#444">結果確認待ち</text><text x="535" y="194" text-anchor="middle" font-size="9.5" fill="#555">自動で照合する</text>
+  <path d="M388,96 C430,90 430,26 466,26" fill="none" stroke="#6b6f86" stroke-width="1.6" marker-end="url(#a4)"/>
+  <path d="M388,100 C430,100 440,78 466,78" fill="none" stroke="#6b6f86" stroke-width="1.6" marker-end="url(#a4)"/>
+  <path d="M388,106 C430,106 440,130 466,130" fill="none" stroke="#6b6f86" stroke-width="1.6" marker-end="url(#a4)"/>
+  <path d="M388,112 C430,118 430,182 466,182" fill="none" stroke="#6b6f86" stroke-width="1.6" marker-end="url(#a4)"/>
+  <path d="M600,78 C700,78 700,40 604,32" fill="none" stroke="#138a52" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a4)"/>
+  <text x="664" y="62" font-size="9.5" fill="#138a52">再試行</text>
+  <path d="M600,182 C720,182 720,30 604,22" fill="none" stroke="#138a52" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a4)"/>
+  <text x="690" y="120" font-size="9.5" fill="#138a52">照合で</text><text x="690" y="133" font-size="9.5" fill="#138a52">一致</text>
+  <path d="M198,124 C198,175 120,175 76,175" fill="none" stroke="#c22c3c" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a4)"/>
+  <text x="70" y="168" text-anchor="end" font-size="9.5" fill="#c22c3c">取り消し</text>
+  <text x="70" y="182" text-anchor="end" font-size="9.5" fill="#c22c3c">→ 確認中へ</text>
+</svg>
+<figcaption><b>図3-8</b>accept した後の反映の状態</figcaption>
+</figure>
+<table class="t compact">
+  <thead><tr><th>反映の状態</th><th>意味</th><th>担当者の対応</th></tr></thead>
+  <tbody>
+    <tr><td><span class="b info">反映待ち</span></td><td>accept 済み・まだ実行されていない</td><td>待つ（急ぐときは <span class="ui">定期実行を待たずに今すぐ処理</span>）。取り消すと提出は確認中に戻る</td></tr>
+    <tr><td><span class="b info">反映中</span></td><td>ワーカーが処理している</td><td>待つ。10分以上続くときはワーカーの停止を疑う（自動で復旧する）</td></tr>
+    <tr><td><span class="b ok">反映済み</span></td><td>kintone へ書き込み、読み戻して内容を確認した</td><td>なし</td></tr>
+    <tr><td><span class="b ng">反映失敗</span></td><td>書き込まれていないと判断できるエラー</td><td>失敗の理由を見て原因を直してから <span class="ui">再試行</span>（下の表）</td></tr>
+    <tr><td><span class="b warn">競合・要確認</span></td><td>kintone 側の変更、同じ団体のレコードが複数 など</td><td>下の「競合のとき」</td></tr>
+    <tr><td><span class="b mute">結果確認待ち</span></td><td>書込みの成否が分からない（通信が切れたなど）</td><td>自動で照合する。急ぐときは「次回の実行ですぐに照合する」→ 今すぐ処理</td></tr>
+    <tr><td><span class="b mute">取り消し・失効</span></td><td>accept を取り消した、または年度が変わって失効した</td><td>必要なら改めて accept</td></tr>
+  </tbody>
+</table>
+<h3>反映失敗の種類</h3>
+<table class="t compact">
+  <thead><tr><th>種類</th><th>例</th><th>自動再試行</th><th>対応</th></tr></thead>
+  <tbody>
+    <tr><td>一時的な通信障害</td><td>接続失敗、混雑（429）、5xx</td><td>する（1分→5分→15分…最大6回）</td><td>続く場合は kintone の稼働状況を確認して再試行</td></tr>
+    <tr><td>設定エラー</td><td>フィールド不足・選択肢の不一致、トークン未登録</td><td>しない</td><td>「反映・接続の確認」で不足を確認 → kintone のフィールドを直して再試行（accept の内容は保持されている）</td></tr>
+    <tr><td>権限エラー</td><td>トークンの権限不足、参照先（ID7）のトークン不足</td><td>しない</td><td>トークンの権限を見直して登録し直し、再試行（管理者）</td></tr>
+    <tr><td>入力値のエラー</td><td>必須・選択肢（CB_VA01）、ルックアップの失敗</td><td>しない</td><td>項目を確認。kintone の設定を直すか、差し戻して団体に直してもらう</td></tr>
+    <tr><td>照合の不一致</td><td>書いた内容を読み戻したら一致しない</td><td>しない</td><td>kintone のレコードを直接確認し、取り消して accept し直す</td></tr>
+  </tbody>
+</table>
+<h3>競合のとき</h3>
+<figure class="shot" style="--y:0;--h:1000"><div class="frame"><img src="img/k05_detail_conflict_full.png" alt=""></div><figcaption><b>図3-9</b>競合で止まった提出（「kintone への反映」の欄に理由と <span class="ui">accept を取り消す</span>）</figcaption></figure>
+<ul class="dots">
+  <li><strong>accept 後に kintone で名簿が更新された</strong>（リビジョンが変わった）：上書きせずに止まっています。<span class="ui">accept を取り消す</span> → 差分を見直して改めて accept（必要なら差し戻して団体に読み込み直してもらう）。</li>
+  <li><strong>同じ団体のレコードが複数ある</strong>：kintone 側で1件に整理してから、取り消し → accept。</li>
+  <li><strong>accept 後に同じ団体のレコードが作られた／消えた</strong>：kintone 側の経緯を確認してから、取り消し → accept。</li>
+  <li><strong>学籍番号が同じ既存行が複数ある</strong>：kintone 側で重複を整理してから accept。</li>
+</ul>
+<figure class="shot" style="--y:0;--h:900"><div class="frame"><img src="img/k07_detail_queued_full.png" alt=""></div><figcaption><b>図3-10</b>反映待ちの提出（<span class="ui">定期実行を待たずに今すぐ処理</span>・<span class="ui">accept を取り消す</span>）</figcaption></figure>
+<div class="box warn"><div class="ttl">反映の途中は団体が再提出できません</div>反映中・結果確認待ちの間は、団体が新しく提出しようとすると「前回の提出を処理中」と表示され、下書きだけが保存されます（古い内容と新しい内容の順番が入れ替わらないようにするため）。</div>
+<figure class="shot w80" style="--h:1553"><div class="frame"><img src="img/k04_detail_applied_full.png" alt=""></div><figcaption><b>図3-11</b>反映済みの提出（反映先ごとの結果：部員名簿・登録者・役員台帳）</figcaption></figure>
+
+<h2 id="c3-7">3.7 反映・接続の確認</h2>
+<p>kintone アプリとの接続、反映ワーカーの状況、役員の書込み対象をまとめて確認する画面です。反映に失敗したときや、年度の始めの設定確認に使います。</p>
+<figure class="shot w70" style="--h:2394"><div class="frame"><img src="img/k08_settings_full.png" alt=""></div><figcaption><b>図3-12</b>反映・接続の確認</figcaption></figure>
+<table class="t compact">
+  <thead><tr><th>欄</th><th>内容・操作</th></tr></thead>
+  <tbody>
+    <tr><th>kintone 接続</th><td>部員名簿（ID20）・公認団体（ID7）・登録者（ID22）・役員台帳（ID21）・部室（ID28）のトークンが登録されているか、必要な権限。<span class="ui">アプリ設定</span> へ移動できます</td></tr>
+    <tr><th>反映ワーカー（定期実行）</th><td>反映待ち・反映中・結果確認待ち・反映失敗・競合・反映済みの件数、最終実行、役員台帳の団体情報の取り直しの結果（確認したレコード・ID7 と違った・送り直した）。cron の設定例も表示されます</td></tr>
+    <tr><th>ID20 のフィールド確認</th><td>反映に必要なフィールドが kintone にそろっているか。<span class="ui">いま確認する</span> で kintone から取り直します</td></tr>
+    <tr><th>第2段階：ID22／ID21 のフィールド確認</th><td>役員の書込みに必要なフィールドの確認</td></tr>
+    <tr><th>第2段階：役員の書込み対象</th><td><b>指定済みの団体</b>（1団体ずつ外せる）／<b>まとめて指定</b>（団体一覧の全団体または選んだ団体）／<b>1団体ずつ指定</b>（団体識別記号を入力）。管理者が操作します</td></tr>
+    <tr><th>団体一覧（ID7 キャッシュ）</th><td>フォームの団体選択に使う団体一覧。登録団体数・最終更新・対象の格・活動状況。<span class="ui">いま更新する</span> で ID7 から取り直します</td></tr>
+  </tbody>
+</table>
+
+<h2 id="c3-8">3.8 団体管理</h2>
+<p>kintone の公認団体・組織（ID7）を、kintone を開かずに確認・変更できます。変更は ID7 に保存され、フォームの団体選択にも使われます。操作は担当者（operator）以上、閲覧はログインした全員ができます。</p>
+<figure class="shot w90" style="--h:1321"><div class="frame"><img src="img/k09_groups_full.png" alt=""></div><figcaption><b>図3-13</b>団体管理（一覧）</figcaption></figure>
+<ul class="dots">
+  <li>上の集計：団体数・Forms に出る団体・活動状況など。格・活動状況・所属・キーワードで絞り込みます。</li>
+  <li>列：<b>団体</b>（名前と識別記号）／<b>格・活動状況</b>／<b>所属・組織</b>／<b>Forms の団体選択</b>（フォームの選択肢に出るか）／<b>団体メール</b>（伏せて表示）／<b>ID7 の更新</b>。</li>
+  <li><span class="ui">Forms の団体一覧を更新</span>：定期更新を待たずに ID7 から取り直し、フォームの選択肢を最新にします。</li>
+</ul>
+<h3>団体の詳細</h3>
+<figure class="shot w80" style="--h:1629"><div class="frame"><img src="img/k10_group_detail_full.png" alt=""></div><figcaption><b>図3-14</b>団体の詳細</figcaption></figure>
+<table class="t compact">
+  <thead><tr><th>欄</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><th>基本情報（ID7）</th><td>識別記号・団体名・かな・格・活動状況・結成日・所属・組織・団体メール・結成者・ID7 のレコード。<span class="ui">基本情報を変更</span>・<span class="ui">kintone で開く</span></td></tr>
+    <tr><th>Forms の団体選択</th><td>フォームの選択肢に出ているか、出ない理由（活動状況・格など）</td></tr>
+    <tr><th>部員名簿の提出</th><td>この団体の提出の一覧（年度・版・審査・反映）</td></tr>
+    <tr><th>変更履歴</th><td>この画面から ID7 を変えた記録（誰が・いつ・何を）</td></tr>
+    <tr><th>代表者の履歴</th><td>代表者の交代の記録（名簿の accept で自動、または手動）。<span class="ui">代表者の交代を手動で記録する</span>（役員台帳 ID21 は変わりません）、記録の <span class="ui">取り消す</span></td></tr>
+  </tbody>
+</table>
+<h3>基本情報を変更する・団体を登録する</h3>
+<div class="two">
+  <figure class="shot" style="--h:1046"><div class="frame"><img src="img/k11_group_edit_full.png" alt=""></div><figcaption><b>図3-15</b>基本情報を変更</figcaption></figure>
+  <figure class="shot" style="--h:1005"><div class="frame"><img src="img/k12_group_create_full.png" alt=""></div><figcaption><b>図3-16</b>団体を登録</figcaption></figure>
+</div>
+<table class="t compact">
+  <thead><tr><th>項目</th><th>入力のしかた</th></tr></thead>
+  <tbody>
+    <tr><th>識別記号</th><td>登録のときだけ入力（変更不可）。半角英数字・ハイフン・下線。ほかの団体と重ならないもの</td></tr>
+    <tr><th>組織（cybozu の組織コード）</th><td>登録のときだけ入力。<strong>cybozu の組織管理で先に作った</strong>この団体専用の組織のコード（多くの団体は識別記号と同じ）</td></tr>
+    <tr><th>団体名・団体名かな</th><td>必須</td></tr>
+    <tr><th>活動状況</th><td>結成登録中／活動中／停止／休止／解散</td></tr>
+    <tr><th>格</th><td>組織／部／同好会／愛好会／手続き中</td></tr>
+    <tr><th>結成日</th><td>任意</td></tr>
+    <tr><th>団体メール</th><td>必須。部員名簿の確認コードの送り先。ほかの団体と同じアドレスは使えません</td></tr>
+    <tr><th>所属</th><td>体育系／文化系／執行・議会 など（ID7 で使われている所属から選ぶ）</td></tr>
+  </tbody>
+</table>
+<ol class="steps">
+  <li>団体の詳細で <span class="ui">基本情報を変更</span>（登録は一覧の <span class="ui">団体を登録</span>）を押します。</li>
+  <li>項目を入力し、<span class="ui">保存する</span>（<span class="ui">登録する</span>）。ID7 に保存され、変更履歴に残ります。</li>
+  <li>団体名を変えたときは、部室（ID28）の団体名も合わせて更新されます。合っていないときは団体の詳細の「部室を合わせる」で送り直せます。</li>
+</ol>
+<div class="box note"><div class="ttl">ボタンが出ないとき</div><span class="ui">基本情報を変更</span>・<span class="ui">団体を登録</span> は、担当者（operator）以上で、かつサーバーの設定で ID7 への書込みが有効になっているときだけ表示されます。表示されないときは情報担当に確認してください。</div>
+<div class="box warn"><div class="ttl">kintone 側の通知</div>この画面からの変更も kintone の更新として扱われ、ID7 の通知設定によっては kintone の通知が飛びます。</div>
+
+<h2 id="c3-9">3.9 ログ・アプリ設定</h2>
+<div class="two">
+  <figure class="shot"><div class="frame"><img src="img/k13_logs.png" alt=""></div><figcaption><b>図3-17</b>ログ</figcaption></figure>
+  <figure class="shot"><div class="frame"><img src="img/k14_appsettings.png" alt=""></div><figcaption><b>図3-18</b>アプリ設定（管理者のみ）</figcaption></figure>
+</div>
+<ul class="dots">
+  <li><b>ログ</b>：「アプリ状態」（アプリごとの接続・最終同期・最終エラー）と「監査ログ」（誰がいつ何をしたか）。</li>
+  <li><b>アプリ設定</b>：反映に使う kintone アプリと API トークンを登録します。<span class="ui">アプリを追加</span> で登録、行の右端から編集します。トークンは暗号化して保存され、画面には表示されません。</li>
+</ul>
+<table class="t compact">
+  <thead><tr><th>アプリキー</th><th>kintone アプリ</th><th>トークンに必要な権限</th></tr></thead>
+  <tbody>
+    <tr><td><code>member_roster</code></td><td>部員名簿（ID20）</td><td>閲覧・追加・編集</td></tr>
+    <tr><td><code>groups</code></td><td>公認団体・組織（ID7）</td><td>閲覧（団体管理で変更・登録するときは追加・編集も）</td></tr>
+    <tr><td><code>roster_people</code></td><td>登録者（ID22）</td><td>閲覧・追加・編集</td></tr>
+    <tr><td><code>roster_officers</code></td><td>役員台帳（ID21）</td><td>閲覧・追加・編集</td></tr>
+    <tr><td><code>club_rooms</code></td><td>部室（ID28）</td><td>閲覧・編集</td></tr>
+  </tbody>
+</table>
+<div class="box danger"><div class="ttl">API トークンの扱い</div>トークンは kintone のデータを読み書きできる鍵です。メールやチャットに貼らず、画面に直接入力してください。漏れたおそれがあるときは kintone 側でトークンを作り直し、ここで登録し直します。</div>
+
+<h2 id="c3-10">3.10 年度の切り替え</h2>
+<ol class="steps">
+  <li>フォーム管理で、部員名簿フォームの<strong>対象年度</strong>を変更します（または新年度用のフォームを作ります）。</li>
+  <li>前年度の、まだ反映されていない accept は、実行時に「過年度」として失効します（現在の名簿には反映されません）。</li>
+  <li>kintone の ID20 は団体ごとに1件の「現在の名簿」です。年度ごとの履歴は、提出の原本・accept・反映の履歴としてサーバーに残ります。</li>
+  <li>役員の書込み対象（3.7）を新年度の団体に合わせて指定し直します。</li>
+</ol>
+
+<!-- ===================== 用語集 ===================== -->
+<h1 class="chapter" id="c9"><span class="no">付</span>用語集</h1>
+<table class="t">
+  <thead><tr><th>用語</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><th>共通アカウント</th><td>各サイトに同じ ID・パスワードでログインするためのアカウント。サイトごとにロールを付ける</td></tr>
+    <tr><th>ロール</th><td>サイトごとの権限（閲覧者・担当者／編集者・管理者 など）</td></tr>
+    <tr><th>SwitchBot キーパッド</th><td>部屋の入口の暗証番号式の鍵。予約ごとに期間付きのパスコードを登録する</td></tr>
+    <tr><th>kintone</th><td>団体・部員などの情報を管理しているクラウドのデータベース。アプリごとに ID がある</td></tr>
+    <tr><th>ID7／ID20／ID21／ID22／ID28</th><td>kintone のアプリ番号。公認団体・組織／部員名簿／役員台帳／登録者／部室</td></tr>
+    <tr><th>団体識別記号</th><td>団体を表す記号（例：CA001）。kintone の各アプリで団体を結び付けるキー</td></tr>
+    <tr><th>団体メール</th><td>団体の代表アドレス。部員名簿の確認コード・差し戻し・承認のメールの送り先</td></tr>
+    <tr><th>確認コード</th><td>部員名簿を提出するときの本人確認用のコード。団体メールに届く</td></tr>
+    <tr><th>accept</th><td>提出された名簿を承認し、その版の内容で kintone への反映を予約すること</td></tr>
+    <tr><th>反映ワーカー</th><td>5分ごとに動き、accept された名簿を kintone に書き込むサーバーの定期処理</td></tr>
+    <tr><th>リビジョン</th><td>kintone のレコードの版の番号。更新されるたびに増える。accept 後に変わると「競合」になる</td></tr>
+    <tr><th>差分</th><td>kintone の現在の名簿と、提出された名簿の違い</td></tr>
+    <tr><th>役員の書込み対象</th><td>役員を ID22・ID21 にも反映する団体。管理者が指定する（未指定の団体は ID20 だけ反映）</td></tr>
+  </tbody>
+</table>
+<div class="box note" style="margin-top:8mm"><div class="ttl">このマニュアルについて</div>画面の変更に合わせて更新してください。元のファイルはリポジトリの <code>docs/manuals/admin_manual.html</code> です。画面はローカルのテスト環境（架空のデータ）で撮影しています。</div>
+
+</body>
+</html>
