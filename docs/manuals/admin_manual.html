@@ -19,7 +19,7 @@
   <div>
     <table class="meta">
       <tr><th>対象</th><td>総合管理で各サイトの管理画面を使う担当者</td></tr>
-      <tr><th>版</th><td>2026年12月版（kintone管理の「団体管理」追加後の画面）</td></tr>
+      <tr><th>版</th><td>2026年12月版（kintone管理の「幹部の抽出（Teams）」追加後の画面）</td></tr>
       <tr><th>画面について</th><td>画面はすべてテスト用のデータで撮影しています。団体名・氏名・メールアドレス・学籍番号は架空のものです。</td></tr>
       <tr><th>関連資料</th><td>引継ぎ資料（開発状況・システム構成・デプロイ方法）／ 予約サイトの利用者向けマニュアル（book/manuals）</td></tr>
     </table>
@@ -67,9 +67,10 @@
         <li><a href="#c3-5">3.5 審査する（差し戻し・accept）</a></li>
         <li><a href="#c3-6">3.6 反映の状態と対応</a></li>
         <li><a href="#c3-7">3.7 反映・接続の確認</a></li>
-        <li><a href="#c3-8">3.8 団体管理</a></li>
-        <li><a href="#c3-9">3.9 ログ・アプリ設定</a></li>
-        <li><a href="#c3-10">3.10 年度の切り替え</a></li>
+        <li><a href="#c3-8">3.8 幹部の抽出（Teams）</a></li>
+        <li><a href="#c3-9">3.9 団体管理</a></li>
+        <li><a href="#c3-10">3.10 ログ・アプリ設定</a></li>
+        <li><a href="#c3-11">3.11 年度の切り替え</a></li>
       </ol></li>
     <li><a href="#c9"><span class="num">付</span>用語集</a></li>
   </ol>
@@ -113,10 +114,11 @@
     <tr><td>提出された部員名簿を承認する</td><td class="site">kintone管理</td><td><span class="path">名簿の提出・承認</span> → 提出を開く → <span class="ui">accept して反映を予約</span></td><td>3.5</td></tr>
     <tr><td>名簿の不備を団体に直してもらう</td><td class="site">kintone管理</td><td>提出詳細 → 差し戻し理由を書く → <span class="ui">差し戻す</span></td><td>3.5</td></tr>
     <tr><td>kintone に反映されたか確かめる</td><td class="site">kintone管理</td><td>提出詳細の「kintone への反映」／ <span class="path">反映・接続の確認</span></td><td>3.6, 3.7</td></tr>
-    <tr><td>団体名・団体メールなどを変える</td><td class="site">kintone管理</td><td><span class="path">団体管理</span> → 団体 → <span class="ui">基本情報を変更</span></td><td>3.8</td></tr>
-    <tr><td>新しい団体を登録する</td><td class="site">kintone管理</td><td><span class="path">団体管理</span> → <span class="ui">団体を登録</span></td><td>3.8</td></tr>
-    <tr><td>代表者の交代の履歴を見る・記録する</td><td class="site">kintone管理</td><td>団体の詳細 →「代表者の履歴」</td><td>3.8</td></tr>
-    <tr><td>フォームの団体の選択肢を最新にする</td><td class="site">kintone管理</td><td><span class="path">団体管理</span> → <span class="ui">Forms の団体一覧を更新</span></td><td>3.8</td></tr>
+    <tr><td>Teams の団体幹部チームに入れる幹部の CSV を取る</td><td class="site">kintone管理</td><td><span class="path">幹部の抽出（Teams）</span> → 年度を選ぶ → <span class="ui">全団体の CSV</span> など</td><td>3.8</td></tr>
+    <tr><td>団体名・団体メールなどを変える</td><td class="site">kintone管理</td><td><span class="path">団体管理</span> → 団体 → <span class="ui">基本情報を変更</span></td><td>3.9</td></tr>
+    <tr><td>新しい団体を登録する</td><td class="site">kintone管理</td><td><span class="path">団体管理</span> → <span class="ui">団体を登録</span></td><td>3.9</td></tr>
+    <tr><td>代表者の交代の履歴を見る・記録する</td><td class="site">kintone管理</td><td>団体の詳細 →「代表者の履歴」</td><td>3.9</td></tr>
+    <tr><td>フォームの団体の選択肢を最新にする</td><td class="site">kintone管理</td><td><span class="path">団体管理</span> → <span class="ui">Forms の団体一覧を更新</span></td><td>3.9</td></tr>
   </tbody>
 </table>
 
@@ -141,8 +143,8 @@
     <tr><td class="nowrap">編集者（user）</td><td>閲覧者の内容 ＋ 予約の追加・変更・削除、パスコードの再試行</td></tr>
     <tr><td class="nowrap">管理者（admin）</td><td>編集者の内容 ＋ アカウントの追加・編集、操作ログの確認</td></tr>
     <tr><th class="tag-forms">フォーム管理</th><td class="nowrap">user ／ admin</td><td>フォームの作成・設定、回答の確認・状態の変更・出力。ロールが付いたアカウントだけがログインできます</td></tr>
-    <tr><th rowspan="3" class="tag-kin">kintone管理</th><td class="nowrap">閲覧者（viewer）</td><td>提出・反映状況・団体の情報を見る</td></tr>
-    <tr><td class="nowrap">担当者（operator）</td><td>閲覧者の内容 ＋ 差し戻し・accept・accept の取り消し・再試行・今すぐ処理、団体の基本情報の変更・団体の登録・Forms の団体一覧の更新・代表者の交代の記録</td></tr>
+    <tr><th rowspan="3" class="tag-kin">kintone管理</th><td class="nowrap">閲覧者（viewer）</td><td>提出・反映状況・団体の情報・幹部の一覧を見る</td></tr>
+    <tr><td class="nowrap">担当者（operator）</td><td>閲覧者の内容 ＋ 差し戻し・accept・accept の取り消し・再試行・今すぐ処理、団体の基本情報の変更・団体の登録・Forms の団体一覧の更新・代表者の交代の記録、幹部の CSV のダウンロード</td></tr>
     <tr><td class="nowrap">管理者（admin）</td><td>担当者の内容 ＋ アプリ設定（kintone アプリと API トークンの登録）、役員の書込み対象の指定</td></tr>
   </tbody>
 </table>
@@ -471,7 +473,7 @@
 <table class="t compact">
   <thead><tr><th>「部員名簿」の項目</th><th>内容</th></tr></thead>
   <tbody>
-    <tr><th>対象年度（西暦）</th><td>どの年度の名簿か（必須）。年度が変わったら変更するか、新年度用のフォームを作ります（3.10）</td></tr>
+    <tr><th>対象年度（西暦）</th><td>どの年度の名簿か（必須）。年度が変わったら変更するか、新年度用のフォームを作ります（3.11）</td></tr>
     <tr><th>電話番号を必須にする部員</th><td>「役職のある在籍・入部の部員」（既定）／「在籍・入部の全員」／「必須にしない」</td></tr>
     <tr><th>マネージャーも電話番号を必須にする</th><td>オンにすると、マネージャーも電話番号が必須になります</td></tr>
     <tr><th>役員の登録も受け付ける</th><td>代表者・副代表者・会計長などの役員を名簿から決めて、登録者（ID22）・役員台帳（ID21）にも反映します</td></tr>
@@ -487,7 +489,7 @@
   <figure class="shot"><div class="frame"><img src="img/f11_public_roster.png" alt=""></div><figcaption><b>図2-10</b>部員名簿フォーム（最初に団体を選び、確認コードで本人確認）</figcaption></figure>
 </div>
 <ul class="dots">
-  <li>部員名簿フォームでは、団体を選ぶと<strong>団体メールに確認コード</strong>が届きます。コードを入れると、その団体の kintone の名簿が読み込まれ、修正して提出できます。団体メールは kintone管理の団体管理（3.8）で管理しています。</li>
+  <li>部員名簿フォームでは、団体を選ぶと<strong>団体メールに確認コード</strong>が届きます。コードを入れると、その団体の kintone の名簿が読み込まれ、修正して提出できます。団体メールは kintone管理の団体管理（3.9）で管理しています。</li>
   <li>団体の画面には、提出の状態として <strong>確認中・承認済み・差し戻し</strong> だけが出ます。kintone への反映の状況は団体には見えません。</li>
 </ul>
 
@@ -610,7 +612,7 @@
 <ol class="legend" start="7">
   <li><span class="n">7</span><span><strong>登録者・役員台帳との比較</strong>：登録者（ID22）・役員台帳（ID21）の現在値と比べた結果。<span class="b ok">書込み対象</span> なら accept で役員も反映されます。解消が必要な項目があると、ここに理由が出て accept できません。</span></li>
   <li><span class="n">8</span><span><strong>役員枠</strong>：代表者・副代表者1・会計長（<span class="b ng">必須</span>）、副代表者2・副会計長・総務。「現在の役員台帳」と「提出」を並べます。</span></li>
-  <li><span class="n">9</span><span><strong>操作</strong>：<span class="b mute">維持</span> 変わらない ／ <span class="b info">新しく設定</span> 空席に人を入れる ／ 交代 ／ <span class="b mute">空席のまま</span>。代表者が変わるときは「代表者の履歴」（3.8）にも残ります。</span></li>
+  <li><span class="n">9</span><span><strong>操作</strong>：<span class="b mute">維持</span> 変わらない ／ <span class="b info">新しく設定</span> 空席に人を入れる ／ 交代 ／ <span class="b mute">空席のまま</span>。代表者が変わるときは「代表者の履歴」（3.9）にも残ります。</span></li>
   <li><span class="n">10</span><span><strong>登録者（ID22）との照合</strong>：<span class="b ok">既存の登録者を参照</span> ／ <span class="b info">新規登録</span>。学籍番号で照合し、登録者の内容（メール・学科・区分など）を表示します。</span></li>
 </ol>
 
@@ -722,16 +724,82 @@
   </tbody>
 </table>
 
-<h2 id="c3-8">3.8 団体管理</h2>
+<h2 id="c3-8">3.8 幹部の抽出（Teams）</h2>
+<p>部員名簿を accept した団体の<strong>幹部</strong>（入部・在籍で役職のある部員。マネージャーを含む）を年度ごとに一覧し、Teams の団体幹部用チームに追加するための CSV をダウンロードします。Teams への追加は、この CSV を PowerShell のスクリプト（ps1）で読み込んで行います（手順は引継ぎ資料の第7章）。一覧はログインした全員が見られ、CSV のダウンロードは担当者（operator）以上ができます。</p>
+<div class="box note"><div class="ttl">2026年度について</div>2026年度に Forms で提出・accept した名簿は試行の1団体（EA004）だけなので、一覧にもその団体だけが出ます。全団体で使うのは、2027年度に Forms の名簿を全団体へ展開してからです。</div>
+<h3>抽出のルール</h3>
+<table class="t compact">
+  <thead><tr><th>項目</th><th>ルール</th></tr></thead>
+  <tbody>
+    <tr><th>対象の団体</th><td>その年度に部員名簿を accept した団体。accept を取り消した団体は対象外（未受理の団体に出ます）</td></tr>
+    <tr><th>使う版</th><td>団体ごとに、最後に accept した版。accept の後の再提出が確認待ち・差し戻し中のあいだは、受理済みの版のまま。同じ年度に名簿フォームが複数あっても、団体ごとに最後の accept を使う</td></tr>
+    <tr><th>kintone への反映</th><td>反映が済んでいなくても対象。反映が中止されても、accept を取り消していなければ対象</td></tr>
+    <tr><th>幹部</th><td>入部・在籍で、役職のチェックがある部員（部長・主将、副部長・副主将、会計長、副会計長、総務、マネージャー）。卒部・退部の人、役職のない人は出さない</td></tr>
+    <tr><th>アドレス</th><td>学籍番号から作る。学部・短大は s＋学籍番号、大学院は m＋学籍番号（小文字、<code>@bene.fit.ac.jp</code>）。登録者（ID22）のメールは使わない</td></tr>
+    <tr><th>規則に合わない学籍番号</th><td>アドレスを推測しない（別の人を追加しないため）。CSV のメールアドレスは空になり、画面に警告が出る。Teams には学籍番号を確かめて手作業で追加する</td></tr>
+    <tr><th>読むデータ</th><td>サーバーに保存した提出の原本。kintone には接続しない</td></tr>
+  </tbody>
+</table>
+<h3>画面の見方</h3>
+<figure class="shot w90" style="--h:1145">
+  <div class="frame"><img src="img/k15_officers_full.png" alt="">
+    <span class="pin" style="--px:238;--py:278">1</span>
+    <span class="pin" style="--px:270;--py:135">2</span>
+    <span class="pin" style="--px:270;--py:233">3</span>
+    <span class="pin" style="--px:1232;--py:332">4</span>
+    <span class="pin" style="--px:270;--py:409">5</span>
+    <span class="pin" style="--px:316;--py:668">6</span>
+    <span class="pin" style="--px:584;--py:462">7</span>
+    <span class="pin" style="--px:765;--py:462">8</span>
+    <span class="pin" style="--px:1140;--py:608">9</span>
+    <span class="pin" style="--px:1286;--py:511">10</span>
+    <span class="pin" style="--px:270;--py:924">11</span>
+  </div>
+  <figcaption><b>図3-13</b>幹部の抽出（Teams）（福工大謎解きサークルの幹部を開き、書道部を選んだところ。画面の下の「Teams への追加」の欄は省略）</figcaption>
+</figure>
+<ol class="legend">
+  <li><span class="n">1</span><span><strong>メニュー</strong>：「部員名簿（Forms 提出）」の下の <span class="path">幹部の抽出（Teams）</span>。</span></li>
+  <li><span class="n">2</span><span><strong>上の数字</strong>：受理済みの団体／幹部（重複を除く。複数の団体の幹部を兼ねる人は1人と数える）／アドレスを決められない人／未受理の団体（押すと下の 11 へ移動）。</span></li>
+  <li><span class="n">3</span><span><strong>警告</strong>：学籍番号からアドレスを決められない幹部がいるときに出ます（上の「抽出のルール」）。</span></li>
+  <li><span class="n">4</span><span><strong>年度</strong>：選ぶと、その年度に accept した団体に切り替わります。最初は最も新しい年度が出ます。</span></li>
+  <li><span class="n">5</span><span><strong>ダウンロード</strong>：<span class="ui">全団体の CSV</span>（団体数・行数つき）／<span class="ui">選んだ団体の CSV</span>（左のチェックで選んだ団体だけ。選ぶまでは押せません）。右の欄で団体名・識別記号を絞り込めます。閲覧者（viewer）にはボタンとチェックが出ません。</span></li>
+  <li><span class="n">6</span><span><strong>団体</strong>：団体名を押すと、使っている版の提出詳細が開きます。accept の後に再提出があると「第N版が確認待ち」（または差し戻し中）と出ますが、受理されるまでは受理済みの版を使います。</span></li>
+  <li><span class="n">7</span><span><strong>受理した版</strong>：使っている版（第N版）、accept した日時と担当者、フォームの名前。</span></li>
+  <li><span class="n">8</span><span><strong>反映</strong>：その版の kintone への反映の状態（3.6）。反映が済んでいなくても抽出の対象です。</span></li>
+  <li><span class="n">9</span><span><strong>幹部</strong>：人数。押すと学籍番号・氏名・役職が開きます。兼務は1人にまとめて役職を並べます。「アドレス不明」「学籍番号からアドレスを決められません」と出た人は、CSV のメールアドレスが空になります。</span></li>
+  <li><span class="n">10</span><span><span class="ui">CSV</span>：その団体の幹部だけの CSV。年度の途中で accept した団体を追加するときなどに使います（幹部がいない団体では押せません）。</span></li>
+  <li><span class="n">11</span><span><strong>まだ受理されていない団体</strong>：確認待ち・差し戻し中の名簿。accept すると上の一覧に入ります。<span class="ui">名簿の提出・承認へ</span> で審査の一覧へ移動します。</span></li>
+</ol>
+<h3>CSV をダウンロードする</h3>
+<ol class="steps">
+  <li><span class="path">幹部の抽出（Teams）</span> で年度を選びます。</li>
+  <li>年度替わりに全団体を入れ替えるときは <span class="ui">全団体の CSV</span>。一部の団体だけなら、左のチェックで選んで <span class="ui">選んだ団体の CSV</span>。1団体だけなら行の <span class="ui">CSV</span>。</li>
+  <li>CSV がダウンロードされます。ファイル名は <code>officers_年度_範囲_日時.csv</code>（範囲は all／selected／団体識別記号）。</li>
+  <li>ps1 で CSV を読み込み、Teams のチームに追加します（引継ぎ資料の第7章）。終わったら CSV を削除します。</li>
+</ol>
+<table class="t compact">
+  <thead><tr><th>CSV の列</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><th>学籍番号</th><td>大文字・半角に直したもの</td></tr>
+    <tr><th>メールアドレス</th><td>学籍番号から作ったアドレス（作れないときは空）</td></tr>
+    <tr><th>氏名・役職</th><td>名簿の氏名と役職。兼務は「会計長、総務」のように並べる</td></tr>
+    <tr><th>団体識別記号・団体名</th><td>幹部の団体。複数の団体の幹部を兼ねる人は、団体ごとに1行ずつ出る（ps1 が1人にまとめて追加する）</td></tr>
+    <tr><th>年度・版・受理日時</th><td>使った版と、その版を accept した日時</td></tr>
+  </tbody>
+</table>
+<p>CSV は UTF-8（BOM 付き）で、Excel でそのまま開けます。ps1 は「学籍番号」「メールアドレス」の見出しで読むので、<strong>列名は変えないでください</strong>（Excel で開いて上書き保存しても読めます）。= + - @ で始まるセルには、Excel で式にならないよう先頭に ' が付きます。</p>
+<div class="box warn"><div class="ttl">CSV は個人情報です</div>CSV には学籍番号・氏名が入ります。ダウンロードのたびに、操作した人・年度・範囲・団体・人数が監査ログ（3.10。操作は <code>kintone.roster.officer_export</code>）に残ります（学籍番号・氏名は残りません）。使い終わったら削除し、メールやチャットで回さないでください。共用のパソコンに残さないでください。</div>
+
+<h2 id="c3-9">3.9 団体管理</h2>
 <p>kintone の公認団体・組織（ID7）を、kintone を開かずに確認・変更できます。変更は ID7 に保存され、フォームの団体選択にも使われます。操作は担当者（operator）以上、閲覧はログインした全員ができます。</p>
-<figure class="shot w90" style="--h:1321"><div class="frame"><img src="img/k09_groups_full.png" alt=""></div><figcaption><b>図3-13</b>団体管理（一覧）</figcaption></figure>
+<figure class="shot w90" style="--h:1321"><div class="frame"><img src="img/k09_groups_full.png" alt=""></div><figcaption><b>図3-14</b>団体管理（一覧）</figcaption></figure>
 <ul class="dots">
   <li>上の集計：団体数・Forms に出る団体・活動状況など。格・活動状況・所属・キーワードで絞り込みます。</li>
   <li>列：<b>団体</b>（名前と識別記号）／<b>格・活動状況</b>／<b>所属・組織</b>／<b>Forms の団体選択</b>（フォームの選択肢に出るか）／<b>団体メール</b>（伏せて表示）／<b>ID7 の更新</b>。</li>
   <li><span class="ui">Forms の団体一覧を更新</span>：定期更新を待たずに ID7 から取り直し、フォームの選択肢を最新にします。</li>
 </ul>
 <h3>団体の詳細</h3>
-<figure class="shot w80" style="--h:1629"><div class="frame"><img src="img/k10_group_detail_full.png" alt=""></div><figcaption><b>図3-14</b>団体の詳細</figcaption></figure>
+<figure class="shot w80" style="--h:1629"><div class="frame"><img src="img/k10_group_detail_full.png" alt=""></div><figcaption><b>図3-15</b>団体の詳細</figcaption></figure>
 <table class="t compact">
   <thead><tr><th>欄</th><th>内容</th></tr></thead>
   <tbody>
@@ -744,8 +812,8 @@
 </table>
 <h3>基本情報を変更する・団体を登録する</h3>
 <div class="two">
-  <figure class="shot" style="--h:1046"><div class="frame"><img src="img/k11_group_edit_full.png" alt=""></div><figcaption><b>図3-15</b>基本情報を変更</figcaption></figure>
-  <figure class="shot" style="--h:1005"><div class="frame"><img src="img/k12_group_create_full.png" alt=""></div><figcaption><b>図3-16</b>団体を登録</figcaption></figure>
+  <figure class="shot" style="--h:1046"><div class="frame"><img src="img/k11_group_edit_full.png" alt=""></div><figcaption><b>図3-16</b>基本情報を変更</figcaption></figure>
+  <figure class="shot" style="--h:1005"><div class="frame"><img src="img/k12_group_create_full.png" alt=""></div><figcaption><b>図3-17</b>団体を登録</figcaption></figure>
 </div>
 <table class="t compact">
   <thead><tr><th>項目</th><th>入力のしかた</th></tr></thead>
@@ -768,13 +836,13 @@
 <div class="box note"><div class="ttl">ボタンが出ないとき</div><span class="ui">基本情報を変更</span>・<span class="ui">団体を登録</span> は、担当者（operator）以上で、かつサーバーの設定で ID7 への書込みが有効になっているときだけ表示されます。表示されないときは情報担当に確認してください。</div>
 <div class="box warn"><div class="ttl">kintone 側の通知</div>この画面からの変更も kintone の更新として扱われ、ID7 の通知設定によっては kintone の通知が飛びます。</div>
 
-<h2 id="c3-9">3.9 ログ・アプリ設定</h2>
+<h2 id="c3-10">3.10 ログ・アプリ設定</h2>
 <div class="two">
-  <figure class="shot"><div class="frame"><img src="img/k13_logs.png" alt=""></div><figcaption><b>図3-17</b>ログ</figcaption></figure>
-  <figure class="shot"><div class="frame"><img src="img/k14_appsettings.png" alt=""></div><figcaption><b>図3-18</b>アプリ設定（管理者のみ）</figcaption></figure>
+  <figure class="shot"><div class="frame"><img src="img/k13_logs.png" alt=""></div><figcaption><b>図3-18</b>ログ</figcaption></figure>
+  <figure class="shot"><div class="frame"><img src="img/k14_appsettings.png" alt=""></div><figcaption><b>図3-19</b>アプリ設定（管理者のみ）</figcaption></figure>
 </div>
 <ul class="dots">
-  <li><b>ログ</b>：「アプリ状態」（アプリごとの接続・最終同期・最終エラー）と「監査ログ」（誰がいつ何をしたか）。</li>
+  <li><b>ログ</b>：「アプリ状態」（アプリごとの接続・最終同期・最終エラー）と「監査ログ」（誰がいつ何をしたか）。幹部の CSV のダウンロード（3.8）も監査ログに残ります。</li>
   <li><b>アプリ設定</b>：反映に使う kintone アプリと API トークンを登録します。<span class="ui">アプリを追加</span> で登録、行の右端から編集します。トークンは暗号化して保存され、画面には表示されません。</li>
 </ul>
 <table class="t compact">
@@ -789,12 +857,13 @@
 </table>
 <div class="box danger"><div class="ttl">API トークンの扱い</div>トークンは kintone のデータを読み書きできる鍵です。メールやチャットに貼らず、画面に直接入力してください。漏れたおそれがあるときは kintone 側でトークンを作り直し、ここで登録し直します。</div>
 
-<h2 id="c3-10">3.10 年度の切り替え</h2>
+<h2 id="c3-11">3.11 年度の切り替え</h2>
 <ol class="steps">
   <li>フォーム管理で、部員名簿フォームの<strong>対象年度</strong>を変更します（または新年度用のフォームを作ります）。</li>
   <li>前年度の、まだ反映されていない accept は、実行時に「過年度」として失効します（現在の名簿には反映されません）。</li>
   <li>kintone の ID20 は団体ごとに1件の「現在の名簿」です。年度ごとの履歴は、提出の原本・accept・反映の履歴としてサーバーに残ります。</li>
   <li>役員の書込み対象（3.7）を新年度の団体に合わせて指定し直します。</li>
+  <li>新しい年度の accept が揃ったら、<strong>Teams の団体幹部チームを入れ替えます</strong>。<span class="path">幹部の抽出（Teams）</span>（3.8）で新しい年度の <span class="ui">全団体の CSV</span> をダウンロードし、ps1 で読み込みます（手順は引継ぎ資料の第7章）。</li>
 </ol>
 
 <!-- ===================== 用語集 ===================== -->
@@ -815,6 +884,9 @@
     <tr><th>リビジョン</th><td>kintone のレコードの版の番号。更新されるたびに増える。accept 後に変わると「競合」になる</td></tr>
     <tr><th>差分</th><td>kintone の現在の名簿と、提出された名簿の違い</td></tr>
     <tr><th>役員の書込み対象</th><td>役員を ID22・ID21 にも反映する団体。管理者が指定する（未指定の団体は ID20 だけ反映）</td></tr>
+    <tr><th>幹部</th><td>入部・在籍で役職（部長・主将、副部長・副主将、会計長、副会計長、総務、マネージャー）のある部員。Teams の団体幹部チームに入れる対象</td></tr>
+    <tr><th>団体幹部チーム</th><td>Teams の団体幹部用のチーム。年度ごとに、受理した名簿の幹部で入れ替える</td></tr>
+    <tr><th>ps1（officer_team.ps1）</th><td>幹部の CSV を読み込み、Teams の団体幹部チームに追加・削除する PowerShell のスクリプト。リポジトリの <code>tools/teams/</code> で管理し、ウェブには置かない</td></tr>
   </tbody>
 </table>
 <div class="box note" style="margin-top:8mm"><div class="ttl">このマニュアルについて</div>画面の変更に合わせて更新してください。元のファイルはリポジトリの <code>docs/manuals/admin_manual.html</code> です。画面はローカルのテスト環境（架空のデータ）で撮影しています。</div>
