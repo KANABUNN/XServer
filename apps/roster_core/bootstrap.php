@@ -256,5 +256,6 @@ require_once __DIR__ . '/officer_apply.php';
 require_once __DIR__ . '/ledger_refresh.php';
 require_once __DIR__ . '/groups.php';
 require_once __DIR__ . '/group_write.php';
+require_once __DIR__ . '/officer_export.php';
 require_once __DIR__ . '/verification.php';
 require_once __DIR__ . '/worker.php';

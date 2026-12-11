@@ -127,6 +127,18 @@
     });
   });
 
+  // 幹部の抽出：団体を選んでいないときは「選んだ団体の CSV」を押せないようにする
+  document.querySelectorAll('form[data-officer-export]').forEach(function (form) {
+    var button = form.querySelector('[data-officer-selected]');
+    if (!button) return;
+    var update = function () {
+      button.disabled = !form.querySelector('input[name="group_codes[]"]:checked');
+    };
+    form.addEventListener('change', update);
+    form.addEventListener('kt:filtered', update);
+    update();
+  });
+
   // 接続テスト（API は JSON を返すので画面遷移せずに結果を表示）
   document.querySelectorAll('form[data-kt-test-connection]').forEach(function (form) {
     form.addEventListener('submit', function (event) {

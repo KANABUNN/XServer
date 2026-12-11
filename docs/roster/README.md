@@ -9,7 +9,7 @@
 - 顧問承諾書・クラブハウス部屋鍵保有者登録書は従来どおり書類で提出（今回は対象外）。
 - 役員の人物情報（ID22）・役員台帳（ID21）への連動は第2段階（下記「第2段階の拡張点」）。画面にも「役員台帳へ反映済み」とは表示しない。
 
-関連文書: [setup.md](setup.md)（導入手順・設定例・kintone の設定）／[runbook.md](runbook.md)（運用・障害対応）／[verification.md](verification.md)（検証結果）／[phase2.md](phase2.md)（第2段階：役員連動）／[phase3.md](phase3.md)（第3段階：団体管理）
+関連文書: [setup.md](setup.md)（導入手順・設定例・kintone の設定）／[runbook.md](runbook.md)（運用・障害対応）／[verification.md](verification.md)（検証結果）／[phase2.md](phase2.md)（第2段階：役員連動）／[phase3.md](phase3.md)（第3段階：団体管理）／[teams.md](teams.md)（幹部の抽出と Teams の団体幹部チーム）
 
 ## 全体の流れ
 
@@ -67,3 +67,7 @@ flowchart LR
 ## 第2段階（役員連動）
 
 ID22 登録者・ID21 役員台帳への反映（役員入力・比較・計画の固定・ステップ実行・代表者の履歴）は [phase2.md](phase2.md) を参照。既定では書き込まず、admin が指定した団体・フォーム・年度だけが対象になる。
+
+## 幹部の抽出（Teams）
+
+accept した名簿から幹部（入部・在籍で役職のある部員）を取り出し、Teams の団体幹部用チームへ追加する。kintone管理サイトの「幹部の抽出（Teams）」で CSV をダウンロードし、`tools/teams/officer_team.ps1` で読み込む。抽出のルール・CSV の形式・ps1 の使い方は [teams.md](teams.md) を参照。

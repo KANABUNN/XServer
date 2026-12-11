@@ -155,3 +155,12 @@
 .card__header form.cluster select, .card__header form.cluster .input-icon { width: auto; min-width: 0; flex: 0 1 auto; }
 .kt-bulk-scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
 .kt-bulk-counts { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+
+/* ---- 幹部の抽出（Teams） ---- */
+.kt-officer-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--divider); }
+.kt-officer-toolbar .small-note { margin: 0; }
+.kt-officer-filter { width: min(260px, 100%); }
+.kt-officers > summary { cursor: pointer; font-weight: 700; white-space: nowrap; }
+.kt-officers__list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.kt-officers__list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.kt-officer-steps { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; }
