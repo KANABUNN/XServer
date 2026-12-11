@@ -18,3 +18,5 @@ tests/
 rate_limit_*.json
 # 部員名簿の移行SQL（tools/roster_migration_sql.php で生成）は管理対象にする
 !apps/roster_core/migrations/*.sql
+# Teams の幹部チーム管理（tools/teams/officer_team.ps1）の結果ログ（学籍番号・氏名を含む）
+tools/teams/logs/
