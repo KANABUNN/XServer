@@ -11,6 +11,7 @@
   .chk li::before { content: ""; position: absolute; left: 0; top: .35em; width: 3.6mm; height: 3.6mm; border: 1.5px solid #8b8fa6; border-radius: 2px; background: #fff; }
   table.t.tight { font-size: 8.4pt; line-height: 1.5; }
   .kbd { font-family: "BIZ UDGothic", Consolas, monospace; font-size: .9em; }
+  .toc ol ol li { line-height: 1.5; }
   table.t td code { white-space: nowrap; }
   table.cron td code { display: inline-block; margin: 1px 0; }
 </style>
@@ -29,7 +30,7 @@
   <div>
     <table class="meta">
       <tr><th>対象</th><td>総合管理の Web システム（予約・フォーム・kintone連携 ほか）の開発と運用を引き継ぐ人</td></tr>
-      <tr><th>時点</th><td>2026年12月4日（PR #19 マージ後）</td></tr>
+      <tr><th>時点</th><td>2026年12月11日（PR #22 マージ後）</td></tr>
       <tr><th>リポジトリ</th><td><code>github.com/KANABUNN/XServer</code>（<strong>公開リポジトリ</strong>）</td></tr>
       <tr><th>表記</th><td><span class="req">【要確認】</span>は、この資料の作成時に確認できなかった事項です。前任者に確認して書き足してください。パスワード・API トークンなどの秘密情報はこの資料に書いていません。</td></tr>
     </table>
@@ -52,8 +53,10 @@
       <ol><li><a href="#h5-1">5.1 進め方</a></li><li><a href="#h5-2">5.2 頼み方のポイント</a></li><li><a href="#h5-3">5.3 注意点</a></li><li><a href="#h5-4">5.4 実際にあった落とし穴</a></li><li><a href="#h5-5">5.5 ローカルでの確認</a></li></ol></li>
     <li><a href="#h6"><span class="num">6</span>サーバーへのデプロイ</a>
       <ol><li><a href="#h6-1">6.1 全体の流れ</a></li><li><a href="#h6-2">6.2 サーバーのファイル構成</a></li><li><a href="#h6-3">6.3 ファイルを置く</a></li><li><a href="#h6-4">6.4 データベースを変更する</a></li><li><a href="#h6-5">6.5 設定ファイル・cron</a></li><li><a href="#h6-6">6.6 反映後の確認と戻し方</a></li></ol></li>
-    <li><a href="#h7"><span class="num">7</span>トラブル対応の早見表</a></li>
-    <li><a href="#h8"><span class="num">付</span>参考資料・ほかのサイトの画面</a></li>
+    <li><a href="#h7"><span class="num">7</span>年1回の作業：Teams の団体幹部チーム</a>
+      <ol><li><a href="#h7-1">7.1 全体の流れ</a></li><li><a href="#h7-2">7.2 準備（初回だけ）</a></li><li><a href="#h7-3">7.3 年度替わりの入れ替え</a></li><li><a href="#h7-4">7.4 年度の途中（追加・交代）</a></li><li><a href="#h7-5">7.5 うまくいかないとき</a></li></ol></li>
+    <li><a href="#h8"><span class="num">8</span>トラブル対応の早見表</a></li>
+    <li><a href="#h9"><span class="num">付</span>参考資料・ほかのサイトの画面</a></li>
   </ol>
 </section>
 
@@ -73,6 +76,7 @@
     <tr><th>SwitchBot</th><td>部屋のキーパッドとハブ、Webhook の設定</td><td>SwitchBot アプリのアカウント</td></tr>
     <tr><th>Google</th><td>部屋の共有カレンダー、カレンダー連携の Apps Script（GAS）</td><td>GAS の持ち主のアカウント <span class="req">【要確認】</span></td></tr>
     <tr><th>メール</th><td>予約・名簿の通知の送信（SMTP）、メール管理サイトの Gmail／Microsoft Graph 連携</td><td>送信用アカウントとアプリの設定</td></tr>
+    <tr><th>Microsoft 365（Teams）</th><td>団体幹部用チームのメンバーの入れ替え（ps1 で幹部を追加・削除。第7章）</td><td>サインインするアカウントを、団体幹部用チームの所有者にしてもらう</td></tr>
     <tr><th>共通アカウント（管理者）</th><td>各サイトの管理画面、ロールの付与</td><td>前任者に <code>account.fit-sc.jp</code> で作ってもらう（管理者ロール）</td></tr>
   </tbody>
 </table>
@@ -81,7 +85,7 @@
 <h2 id="h1-2">1.2 最初の1週間でやること</h2>
 <ul class="chk">
   <li>本資料と「管理画面 利用マニュアル」を読み、各管理画面に実際にログインして触ってみる</li>
-  <li>GitHub でリポジトリを clone し、<code>docs/roster/</code> の文書と PR #4〜#19 の説明を読む</li>
+  <li>GitHub でリポジトリを clone し、<code>docs/roster/</code> の文書と PR #4〜#22 の説明を読む</li>
   <li>ローカルの開発環境（5.5）を作り、テストを1つ動かしてみる</li>
   <li>XServer のサーバーパネルで、ファイル構成・cron・PHP のバージョン・エラーログの場所を、phpMyAdmin で DB の一覧を確認する（変更はしない）</li>
   <li>kintone の主なアプリ（ID7・ID20・ID21・ID22・ID28）と API トークンの一覧を確認する</li>
@@ -180,7 +184,7 @@
     <tr><th>admin.book</th><td>予約管理（予約一覧・カレンダー・パスコード・アカウント）</td><td>fitsc_book</td><td>admin_auth.php</td></tr>
     <tr><th>set.book</th><td>SwitchBot からの Webhook の受け口（画面なし）</td><td>fitsc_book</td><td>switchbot_api.php</td></tr>
     <tr><th>forms</th><td>フォーム（利用者 <code>/</code>）とフォーム管理（<code>/admin.php</code>）、部員名簿の提出</td><td>fitsc_forms</td><td>forms_core/, forms_module.php, roster_core/</td></tr>
-    <tr><th>kintone</th><td>部員名簿の審査・反映、団体管理、kintone アプリ設定</td><td>fitsc_org（kintone管理）、fitsc_forms（名簿）</td><td>kintone_core/, roster_core/, kintone_registry.php</td></tr>
+    <tr><th>kintone</th><td>部員名簿の審査・反映、幹部の抽出（Teams 用の CSV）、団体管理、kintone アプリ設定</td><td>fitsc_org（kintone管理）、fitsc_forms（名簿）</td><td>kintone_core/, roster_core/, kintone_registry.php</td></tr>
     <tr><th>mail</th><td>団体あてメールの作成・テンプレート・送信バッチ・Gmail 下書き・Graph 送信</td><td>fitsc_mail</td><td>mail_core/</td></tr>
     <tr><th>lend</th><td>備品貸出（利用者・無人受付 kiosk・管理）</td><td>fitsc_lend</td><td>lend_core/</td></tr>
     <tr><th>todo</th><td>会議・ToDo の管理</td><td>（todo_core の設定）</td><td>todo_core/</td></tr>
@@ -200,6 +204,7 @@
     <tr><th>Google カレンダー</th><td>部屋の共有カレンダーへの予定の登録</td><td>Google Apps Script（GAS）の Web アプリ経由</td><td>カレンダー連携が「失敗」。予約自体は有効</td></tr>
     <tr><th>SMTP</th><td>予約の通知、名簿の確認コード・差し戻し・承認のメール</td><td>apps/smtp_mailer.php（設定は config.php）</td><td>メール通知が「失敗」。確認コードが届かないと名簿を提出できない</td></tr>
     <tr><th>Gmail／Microsoft Graph</th><td>メール管理サイトの下書き作成・送信</td><td>OAuth のアプリ設定（mail サイトの設定画面）</td><td>メール管理から送れない</td></tr>
+    <tr><th>Microsoft Teams</th><td>団体幹部用チームへの幹部の追加・削除（年1回と年度の途中）</td><td>手元の PC の ps1（<code>tools/teams/officer_team.ps1</code>）から MicrosoftTeams モジュールで。サーバーからは接続しない</td><td>追加できない人は Teams で手作業で追加する</td></tr>
   </tbody>
 </table>
 
@@ -254,6 +259,7 @@
 ├─ docs/roster/               <span class="c">部員名簿連携の設計・設定・運用の文書</span>
 ├─ docs/manuals/              <span class="c">この資料と管理画面マニュアル（HTML と PDF）</span>
 ├─ tools/                     <span class="c">sync_ui_assets.php（共通 UI を各サイトへ写す）、roster_migration_sql.php</span>
+│  └─ teams/                  <span class="c">officer_team.ps1・.cmd（Teams 用）【手元の PC で使う・サーバーには置かない】</span>
 ├─ tests/                     <span class="c">テスト（.gitignore 対象。追加するときは git add -f）</span>
 ├─ docker/  compose.yaml      <span class="c">ローカルの開発環境</span>
 └─ composer.json</pre>
@@ -271,7 +277,7 @@
 </table>
 
 <h2 id="h3-4">3.4 部員名簿連携の仕組み</h2>
-<p>いちばん新しく、いちばん複雑な部分です。詳しくは <code>docs/roster/README.md</code>（全体）・<code>setup.md</code>（設定）・<code>runbook.md</code>（運用）・<code>phase2.md</code>（役員）・<code>phase3.md</code>（団体管理）にあります。</p>
+<p>いちばん新しく、いちばん複雑な部分です。詳しくは <code>docs/roster/README.md</code>（全体）・<code>setup.md</code>（設定）・<code>runbook.md</code>（運用）・<code>phase2.md</code>（役員）・<code>phase3.md</code>（団体管理）・<code>teams.md</code>（幹部の抽出と Teams）にあります。</p>
 <figure class="dia">
 <svg viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg">
   <defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b4fe0"/></marker></defs>
@@ -308,11 +314,11 @@
 
 <!-- ===================== 4. 経緯と状況 ===================== -->
 <h1 class="chapter" id="h4"><span class="no">4</span>開発の経緯と現在の状況</h1>
-<p class="chapter-lead">2026年3月に予約システムから始まり、264 件のコミット（2026年12月4日時点）で現在の形になりました。</p>
+<p class="chapter-lead">2026年3月に予約システムから始まり、267 件のコミット（2026年12月11日時点）で現在の形になりました。</p>
 
 <h2 id="h4-1">4.1 開発の経緯</h2>
 <figure class="dia">
-<svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 760 316" xmlns="http://www.w3.org/2000/svg">
   <!-- 月ごとのコミット数（棒） -->
   <g font-size="10">
     <line x1="40" y1="120" x2="750" y2="120" stroke="#c9ccd8"/>
@@ -327,10 +333,10 @@
       <rect x="476" y="119" width="50" height="1"/>
       <rect x="547" y="108" width="50" height="12"/>
       <rect x="618" y="113" width="50" height="7"/>
-      <rect x="689" y="108" width="50" height="12"/>
+      <rect x="689" y="105" width="50" height="15"/>
     </g>
     <g fill="#3d32b8" text-anchor="middle">
-      <text x="75" y="77">38</text><text x="146" y="52">63</text><text x="217" y="95">20</text><text x="288" y="22">93</text><text x="359" y="97">18</text><text x="430" y="115">0</text><text x="501" y="114">1</text><text x="572" y="103">12</text><text x="643" y="108">7</text><text x="714" y="103">12</text>
+      <text x="75" y="77">38</text><text x="146" y="52">63</text><text x="217" y="95">20</text><text x="288" y="22">93</text><text x="359" y="97">18</text><text x="430" y="115">0</text><text x="501" y="114">1</text><text x="572" y="103">12</text><text x="643" y="108">7</text><text x="714" y="100">15</text>
     </g>
     <g text-anchor="middle" fill="#333" font-weight="bold">
       <text x="75" y="136">3月</text><text x="146" y="136">4月</text><text x="217" y="136">5月</text><text x="288" y="136">6月</text><text x="359" y="136">7月</text><text x="430" y="136">8月</text><text x="501" y="136">9月</text><text x="572" y="136">10月</text><text x="643" y="136">11月</text><text x="714" y="136">12月</text>
@@ -339,21 +345,21 @@
   </g>
   <!-- 出来事 -->
   <g font-size="9.6">
-    <rect x="44" y="150" width="140" height="138" rx="6" fill="#fbf3ea" stroke="#e0b98a"/>
+    <rect x="44" y="150" width="140" height="154" rx="6" fill="#fbf3ea" stroke="#e0b98a"/>
     <text x="52" y="168" font-weight="bold" fill="#8a4a07">3〜4月 予約と基盤</text>
     <text x="52" y="186">・貸し部屋予約（book）</text><text x="52" y="202">・SwitchBot・Google 連携</text><text x="52" y="218">・予約管理と権限</text><text x="52" y="234">・ToDo・備品貸出</text><text x="52" y="250">・フォーム・共通アカウント</text><text x="52" y="266">・エラーページ</text>
-    <rect x="192" y="150" width="140" height="138" rx="6" fill="#eef8f4" stroke="#8fd1b9"/>
+    <rect x="192" y="150" width="140" height="154" rx="6" fill="#eef8f4" stroke="#8fd1b9"/>
     <text x="200" y="168" font-weight="bold" fill="#0f6e55">5〜6月 拡張と堅牢化</text>
     <text x="200" y="186">・配布資料・公開期間</text><text x="200" y="202">・レート制限・CSRF 等</text><text x="200" y="218">・メール管理（mail）</text><text x="200" y="234">・バックアップ管理</text><text x="200" y="250">・kintone管理の初期版</text><text x="200" y="266">・共通デザイン</text>
-    <rect x="340" y="150" width="140" height="138" rx="6" fill="#f2f3f7" stroke="#b5b8c8"/>
+    <rect x="340" y="150" width="140" height="154" rx="6" fill="#f2f3f7" stroke="#b5b8c8"/>
     <text x="348" y="168" font-weight="bold" fill="#333">7〜9月 整備</text>
     <text x="348" y="186">・団体マスタ参照</text><text x="348" y="202">・パスコード自動削除</text><text x="348" y="218">・Docker の開発環境</text><text x="348" y="234">・SwitchBot 再試行</text><text x="348" y="250">・デザイン v5→v6</text>
-    <rect x="488" y="150" width="120" height="138" rx="6" fill="#f1effd" stroke="#a79ff0"/>
+    <rect x="488" y="150" width="120" height="154" rx="6" fill="#f1effd" stroke="#a79ff0"/>
     <text x="496" y="168" font-weight="bold" fill="#3d32b8">10月 刷新</text>
     <text x="496" y="186">・main へ統合（#1）</text><text x="496" y="202">・共通デザイン v7</text><text x="496" y="218">・全サイトを新デザ</text><text x="496" y="234">　インに（#2）</text>
-    <rect x="616" y="150" width="136" height="138" rx="6" fill="#5b4fe0"/>
+    <rect x="616" y="150" width="136" height="154" rx="6" fill="#5b4fe0"/>
     <text x="624" y="168" font-weight="bold" fill="#fff">11〜12月 部員名簿</text>
-    <g fill="#ecebfd"><text x="624" y="186">・ID20 自動反映（#4）</text><text x="624" y="202">・役員 ID22/ID21</text><text x="624" y="218">　（#6〜#12）</text><text x="624" y="234">・改善（#13〜#17）</text><text x="624" y="250">・団体管理・ID7 保存</text><text x="624" y="266">　（#18・#19）</text></g>
+    <g fill="#ecebfd"><text x="624" y="186">・ID20 自動反映（#4）</text><text x="624" y="202">・役員 ID22/ID21</text><text x="624" y="218">　（#6〜#12）</text><text x="624" y="234">・改善（#13〜#17）</text><text x="624" y="250">・団体管理・ID7 保存</text><text x="624" y="266">　（#18・#19）</text><text x="624" y="282">・幹部の抽出（#22）</text></g>
   </g>
 </svg>
 <figcaption><b>図4-1</b>月ごとのコミット数と主な出来事</figcaption>
@@ -383,6 +389,9 @@
     <tr><td>#17</td><td class="nowrap">2026-12-03</td><td>差し戻し・承認を団体メールで知らせる</td></tr>
     <tr><td>#18</td><td class="nowrap">2026-12-03</td><td><b>第3段階 PR1</b>：kintone管理に団体管理（一覧・詳細・代表者の履歴）を追加</td></tr>
     <tr><td>#19</td><td class="nowrap">2026-12-03</td><td><b>第3段階 PR2</b>：団体管理から ID7 へ基本情報を保存し、団体を登録できるようにする</td></tr>
+    <tr><td>#20</td><td class="nowrap">2026-12-04</td><td>管理画面の利用マニュアルと、この引継ぎ資料を追加（<code>docs/manuals/</code>）</td></tr>
+    <tr><td>#21</td><td class="nowrap">2026-12-04</td><td>共通アカウント管理で kintone管理の権限を付けられるようにする</td></tr>
+    <tr><td>#22</td><td class="nowrap">2026-12-11</td><td><b>幹部の抽出</b>：受理した名簿の幹部を抽出し、Teams の団体幹部チームへ追加できるようにする（第7章）</td></tr>
   </tbody>
 </table>
 
@@ -396,6 +405,7 @@
     <tr><td>部員名簿 第1段階（ID20 への反映）</td><td><span class="b ok">本番で試行済み</span></td><td>本番での試行は成功</td></tr>
     <tr><td>部員名簿 第2段階（役員 ID22／ID21）</td><td><span class="b info">実装済み・対象を指定して運用</span></td><td>2027年度に「まとめて指定」で全団体へ広げる予定（#12）</td></tr>
     <tr><td>部員名簿 第3段階（団体管理）</td><td><span class="b warn">マージ済み・本番の有効化待ち</span></td><td>下のチェックリストの作業が必要</td></tr>
+    <tr><td>幹部の抽出（Teams の団体幹部チーム）</td><td><span class="b warn">マージ済み・本番の準備待ち</span></td><td>下のチェックリストの作業が必要。全団体で使うのは2027年度から（第7章）</td></tr>
   </tbody>
 </table>
 <h3>本番で使い始めるための作業（第3段階・ID21 の取り直し）</h3>
@@ -406,9 +416,15 @@
   <li>本番の <code>apps/config.php</code> で <code>roster.groups.write_enabled</code> を <code>true</code> にする（上の3つより後に）</li>
   <li>ID21 の団体情報の取り直しを使うなら <code>roster.officers.ledger_refresh.enabled</code> を <code>true</code> にし、翌日の「反映・接続の確認」で結果を見る</li>
 </ul>
+<h3>本番で使い始めるための作業（幹部の抽出・Teams）</h3>
+<ul class="chk">
+  <li>本番に7ファイルを置く：<code>apps/roster_core/</code> の <code>officer_export.php</code>・<code>bootstrap.php</code>、<code>public_html/kintone/</code> の <code>officers.php</code>・<code>api/officer_export.php</code>・<code>_layout.php</code>・<code>assets/css/app.css</code>・<code>assets/js/app.js</code>（DB の変更はない）</li>
+  <li>ps1 を使う PC に MicrosoftTeams モジュールを入れ、サインインするアカウントを団体幹部用チームの所有者にする（7.2）</li>
+  <li>実際の Teams での追加・削除は、まだ試していない。最初は少人数のテスト用のチームで試す</li>
+</ul>
 <h3>今後の予定</h3>
 <ul class="dots">
-  <li><strong>2027年度の部員名簿</strong>：年度の初めに名簿フォームの対象年度を切り替え（または新フォームを作成）、役員の書込み対象を「まとめて指定」で全団体に広げる。</li>
+  <li><strong>2027年度の部員名簿</strong>：年度の初めに名簿フォームの対象年度を切り替え（または新フォームを作成）、役員の書込み対象を「まとめて指定」で全団体に広げる。新しい年度の accept が揃ったら、Teams の団体幹部チームを入れ替える（第7章。全団体で行う最初の年）。</li>
   <li>新しい要望は、PR の説明と <code>docs/</code> の文書に設計と手順を残しながら進める。</li>
 </ul>
 
@@ -420,6 +436,7 @@
     <tr><th>kintone の通知</th><td>API からの更新でも kintone の通知が飛ぶ。大量に更新するときは通知設定を確認する</td></tr>
     <tr><th>kintone の未知フィールド</th><td>存在しないフィールドコードを送っても kintone はエラーにせず無視することがある。書く前にフィールドの存在を確かめる作りにしている（「反映・接続の確認」）</td></tr>
     <tr><th>SwitchBot の登録枠</th><td>キーパッド1台にパスコードは約90件まで。登録 ID は一覧 API でしか分からないため、削除は慎重な条件で行っている</td></tr>
+    <tr><th>学籍番号とアドレスの規則</th><td>Teams に追加するアドレスは学籍番号から作る（学部・短大は s、大学院は m）。規則は <code>roster_student_profile()</code>（<code>apps/roster_core/officers.php</code>）と ps1 の <code>Get-StudentMail</code> の2か所にあるので、変えるときは両方を直す</td></tr>
     <tr><th>テストの管理</th><td><code>tests/</code> は .gitignore 対象。新しいテストは <code>git add -f</code> で追加する（忘れると PR に入らない）</td></tr>
     <tr><th>PHP のバージョン差</th><td>本番は 8.2、Docker は 8.0。本番だけで動く書き方をするとローカルで確認できない</td></tr>
     <tr><th>手作業のデプロイ</th><td>自動デプロイはない。置き忘れ・置き間違いが起きやすいので、PR の「本番に置くファイル」を必ず使う（第6章）</td></tr>
@@ -612,8 +629,125 @@ php tools/roster_migration_sql.php --check</pre>
   <li>原因を調べ、修正の PR を作ってからやり直す。</li>
 </ol>
 
-<!-- ===================== 7. トラブル ===================== -->
-<h1 class="chapter" id="h7"><span class="no">7</span>トラブル対応の早見表</h1>
+<!-- ===================== 7. Teams の団体幹部チーム ===================== -->
+<h1 class="chapter" id="h7"><span class="no">7</span>年1回の作業：Teams の団体幹部チーム</h1>
+<p class="chapter-lead">年度の初めに、Teams の団体幹部用チームのメンバーを、新しい年度の部員名簿の幹部に入れ替えます。kintone管理で幹部の CSV をダウンロードし、手元の PC の ps1 で Teams に追加します。手順書の正本は <code>docs/roster/teams.md</code> です。</p>
+
+<h2 id="h7-1">7.1 全体の流れ</h2>
+<figure class="dia">
+<svg viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6f86"/></marker></defs>
+  <g font-size="10.5">
+    <rect x="6" y="24" width="170" height="76" rx="8" fill="#f1effd" stroke="#a79ff0"/><text x="91" y="46" text-anchor="middle" font-weight="bold" fill="#3d32b8">① 新しい年度の名簿</text><text x="91" y="64" text-anchor="middle" font-size="9.5">団体が Forms で提出し</text><text x="91" y="80" text-anchor="middle" font-size="9.5">担当者が accept</text>
+    <rect x="200" y="24" width="176" height="76" rx="8" fill="#f1effd" stroke="#a79ff0"/><text x="288" y="46" text-anchor="middle" font-weight="bold" fill="#3d32b8">② 幹部の抽出（Teams）</text><text x="288" y="64" text-anchor="middle" font-size="9.5">kintone管理で年度を選び</text><text x="288" y="80" text-anchor="middle" font-size="9.5">「全団体の CSV」を取る</text>
+    <rect x="400" y="24" width="170" height="76" rx="8" fill="#1d2030"/><text x="485" y="46" text-anchor="middle" font-weight="bold" fill="#fff">③ ps1（手元の PC）</text><text x="485" y="64" text-anchor="middle" font-size="9.5" fill="#d8daf0">5：所有者以外を全員削除</text><text x="485" y="80" text-anchor="middle" font-size="9.5" fill="#d8daf0">CSV をドロップ → y で追加</text>
+    <rect x="594" y="24" width="160" height="76" rx="8" fill="#e3eefc" stroke="#8fb4ea"/><text x="674" y="46" text-anchor="middle" font-weight="bold" fill="#1e63c4">④ Teams</text><text x="674" y="64" text-anchor="middle" font-size="9.5">団体幹部用チーム</text><text x="674" y="80" text-anchor="middle" font-size="9.5">追加できない人は手作業</text>
+  </g>
+  <g stroke="#6b6f86" stroke-width="1.6"><line x1="176" y1="62" x2="196" y2="62" marker-end="url(#m5)"/><line x1="376" y1="62" x2="396" y2="62" marker-end="url(#m5)"/><line x1="570" y1="62" x2="590" y2="62" marker-end="url(#m5)"/></g>
+  <g font-size="9.5" fill="#555" text-anchor="middle">
+    <text x="91" y="120">時期：新しい年度の</text><text x="91" y="135">accept が揃ったら</text>
+    <text x="288" y="120">担当者（operator）以上。</text><text x="288" y="135">ダウンロードは監査ログに残る</text>
+    <text x="485" y="120">結果は logs に CSV で残る</text><text x="485" y="135">（学籍番号・氏名を含む）</text>
+    <text x="674" y="120">所有者・自分・$KeepUsers</text><text x="674" y="135">は削除されない</text>
+  </g>
+  <rect x="6" y="150" width="748" height="44" rx="8" fill="#f6f7fb" stroke="#c9ccd8" stroke-dasharray="5 4"/>
+  <g font-size="9.8" fill="#333">
+    <text x="18" y="168"><tspan font-weight="bold">年度の途中</tspan>：新しく accept した団体は、その団体の行の「CSV」を ③ で読み込む（チームにいる人は飛ばす）。</text>
+    <text x="18" y="185">幹部の交代は、新しい幹部を追加し、外れた人は ps1 の 3 で1人ずつ削除する（CSV にいない人は自動では消えない）。</text>
+  </g>
+</svg>
+<figcaption><b>図7-1</b>Teams の団体幹部チームの入れ替え（年1回）と、年度の途中の追加</figcaption>
+</figure>
+<table class="t compact">
+  <thead><tr><th>道具</th><th>役割</th></tr></thead>
+  <tbody>
+    <tr><th>kintone管理「幹部の抽出（Teams）」</th><td>年度ごとに、accept した団体の幹部（入部・在籍で役職のある部員。マネージャーを含む）を一覧し、CSV をダウンロードする（全団体・選んだ団体・団体ごと）。画面の見方と抽出のルールは管理画面マニュアルの 3.8</td></tr>
+    <tr><th><code>tools/teams/officer_team.ps1</code><br>（起動用 <code>officer_team.cmd</code>）</th><td>Teams にサインインし、CSV をドラッグ＆ドロップで読み込んでチームに追加する。所有者以外の全員削除、学籍番号での1人ずつの追加・削除もできる</td></tr>
+  </tbody>
+</table>
+<ul class="dots">
+  <li>これまでの手順（部員名簿の Excel をダウンロード → Python で学籍番号を取り出す → ps1 で追加）を置き換えるものです。</li>
+  <li>対象は <strong>Forms で提出・accept した名簿だけ</strong>です。2026年度は試行の1団体（EA004）だけなので、全団体で使うのは2027年度の展開からです。</li>
+  <li>入れ替えは「所有者以外を全員削除 → 新しい年度の幹部を全員追加」で行います。差分だけを入れ替える機能はありません。</li>
+</ul>
+<div class="box danger"><div class="ttl">ps1 はウェブに置かない</div>ps1 はリポジトリ（<code>tools/teams/</code>）で管理し、ウェブサイト（public_html）やサーバーには置きません。サーバーから配布すると、サーバーが改ざんされたときに書き換えられたスクリプトを実行してしまうおそれがあるためです。使う PC へは、リポジトリから取り出して置きます。</div>
+
+<h2 id="h7-2">7.2 準備（初回だけ）</h2>
+<ol class="steps">
+  <li><strong>MicrosoftTeams モジュールを入れる</strong>（ps1 を使う PC の PowerShell で1回だけ）。
+<pre>Install-Module MicrosoftTeams -Scope CurrentUser</pre></li>
+  <li><strong>ps1 を置く</strong>：リポジトリの <code>tools/teams/</code> の <code>officer_team.ps1</code> と <code>officer_team.cmd</code> を、使う PC の同じフォルダーに置く。</li>
+  <li><strong>チームの所有者になる</strong>：サインインするアカウントを、団体幹部用チームの所有者にしておく（メンバーの追加・削除には所有者の権限が要る）。</li>
+  <li><strong>ps1 の先頭の設定を書く</strong>（任意）：下の表。</li>
+</ol>
+<table class="t compact">
+  <thead><tr><th>設定</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td class="nowrap"><code>$DefaultGroupId</code></td><td>団体幹部用チームの GroupId。書いておくと、起動のたびにチームを選ぶ手間を省ける（Teams でチームの「…」→「チームへのリンクを取得」の <code>groupId=</code> の後ろの値）</td></tr>
+    <tr><td class="nowrap"><code>$KeepUsers</code></td><td>所有者のほかに、全員削除でも残すアカウント（事務局の共用アカウントなど）。例：<code>@('（残すアカウントのアドレス）')</code></td></tr>
+  </tbody>
+</table>
+<div class="box warn"><div class="ttl">ps1 を編集するとき</div>「UTF-8（BOM 付き）」で保存します。BOM がないと、Windows PowerShell 5.1 で日本語が化けて動きません。リポジトリでは <code>.gitattributes</code> で ps1・cmd を CRLF で取り出すようにしています。</div>
+
+<h2 id="h7-3">7.3 年度替わりの入れ替え</h2>
+<p>新しい年度の名簿の accept が揃ったら、年に1回行います（確認待ち・差し戻し中の団体は「幹部の抽出（Teams）」の「まだ受理されていない団体」に出ます）。後から accept した団体は 7.4 の方法で追加します。ps1 を起動してチームを選ぶと、次のメニューが出ます。</p>
+<pre>============================================================
+ チーム: （団体幹部用のチーム）
+ サインイン: （サインインしたアカウント）
+============================================================
+  1  CSV から追加（CSV をこの画面にドラッグ＆ドロップしても始められます）
+  2  学籍番号を入力して追加
+  3  学籍番号を入力して削除
+  4  メンバー一覧
+  5  所有者以外を全員削除（年度替わり用）
+  6  チームを選び直す
+  0  終了
+------------------------------------------------------------
+番号を入力するか、CSV をドラッグ＆ドロップして Enter:</pre>
+<ol class="steps">
+  <li>kintone管理の <strong>幹部の抽出（Teams）</strong> で新しい年度を選び、<strong>全団体の CSV</strong> をダウンロードする（担当者以上）。上の「アドレスを決められない」が 0 でなければ、その人を控えておく。</li>
+  <li><code>officer_team.cmd</code> をダブルクリックして ps1 を起動する。サインインの画面でサインインし、所属しているチームの一覧から番号で団体幹部用のチームを選ぶ（チーム名の一部を入力すると絞り込める。GroupId も入力できる）。「このチームを操作しますか？」に y。</li>
+  <li><span class="kbd">4</span>（メンバー一覧）で、今のメンバーを確かめる。</li>
+  <li><span class="kbd">5</span>（所有者以外を全員削除）。残す人（所有者・サインインしている自分・<code>$KeepUsers</code>）と削除する人の一覧を確かめ、<span class="kbd">DELETE</span>（大文字）と入力して Enter。ほかの入力ではやめる。</li>
+  <li>CSV をメニューの画面にドラッグ＆ドロップして Enter（<span class="kbd">1</span> を選んでからでもよい）。CSV の年度・団体数・行数、チームにいる人、追加する人、追加できない行が出るので、人数を確かめて <span class="kbd">y</span> で追加する。</li>
+  <li>結果の「失敗」と「追加できない行」の人は、学籍番号を確かめて <span class="kbd">2</span>（学籍番号を入力して追加）で追加するか、Teams で直接追加する。</li>
+  <li><span class="kbd">0</span> で終了し、ダウンロードした CSV を削除する。</li>
+</ol>
+<ul class="dots">
+  <li><strong>CSV から追加</strong>：チームの今のメンバーと比べて、チームにいない人だけを追加します（同じ CSV を何度読み込んでもよい）。複数の団体の幹部を兼ねる人は1人にまとめます。アドレスが空の行・大学のアドレスでない行は追加せず、「追加できない行」として出します。</li>
+  <li><strong>混み合っているとき</strong>（429 など）は 5・15・30・60 秒待って再試行します。それでもだめな人と、アドレスが Microsoft 365 にない人は「失敗」として理由を出し、ほかの人は続けます。</li>
+  <li><strong>全員削除</strong>：所有者・サインインしている自分・<code>$KeepUsers</code> を残し、ほかのメンバーとゲストを全員削除します。元に戻すには追加し直すしかありません。</li>
+  <li><strong>ほかの起動のしかた</strong>：CSV を <code>officer_team.cmd</code> にドラッグ＆ドロップすると、サインインとチームの確認のあと、その CSV を読み込みます。PowerShell からは <code>powershell -NoProfile -ExecutionPolicy Bypass -File .\officer_team.ps1</code>。<code>officer_team.cmd</code> は実行ポリシーに関係なく起動できます。</li>
+</ul>
+<div class="box warn"><div class="ttl">結果のログと CSV の扱い</div>追加・削除の結果は、ps1 と同じフォルダーの <code>logs</code> に <code>officer_team_日時_操作.csv</code> で残ります（git には入りません）。ダウンロードした CSV と同じく学籍番号・氏名を含むので、取り扱いに注意し、メールやチャットで回さないでください。</div>
+
+<h2 id="h7-4">7.4 年度の途中（追加・交代）</h2>
+<table class="t compact">
+  <thead><tr><th>できごと</th><th>やること</th></tr></thead>
+  <tbody>
+    <tr><th>新しく accept した団体</th><td>「幹部の抽出（Teams）」でその団体の行の <strong>CSV</strong> をダウンロードし、ps1 のメニューの画面にドロップして追加する（チームにいる人は飛ばすので、全団体の CSV を読み込み直してもよい）</td></tr>
+    <tr><th>幹部の交代（新しい版を accept した）</th><td>その団体の CSV で新しい幹部を追加し、外れた人は <span class="kbd">3</span>（学籍番号を入力して削除）で1人ずつ削除する。ps1 は CSV にいない人を自動では削除しない</td></tr>
+    <tr><th>名簿にない人を足す・外す</th><td><span class="kbd">2</span>・<span class="kbd">3</span> で学籍番号を入力する（全角・ハイフン混じり、s・m 付き、メールアドレスでもよい）。3 は1人ずつ確認し、所有者は削除しない</td></tr>
+  </tbody>
+</table>
+
+<h2 id="h7-5">7.5 うまくいかないとき</h2>
+<table class="t compact">
+  <thead><tr><th>症状</th><th>対応</th></tr></thead>
+  <tbody>
+    <tr><td>画面にドラッグ＆ドロップできない</td><td>管理者として実行した PowerShell の画面には、ふつうに開いたエクスプローラーからはドロップできない。管理者ではなく起動する。PowerShell ISE ではドロップできないので、<code>officer_team.cmd</code> から起動する</td></tr>
+    <tr><td>「この CSV には「学籍番号」「メールアドレス」の列がありません」</td><td>kintone管理でダウンロードした CSV を使う。Excel で列名を変えていないか確かめる</td></tr>
+    <tr><td>「学籍番号からアドレスを決められません」</td><td>名簿の学籍番号の誤り、または規則にない番号。名簿を確かめて <span class="kbd">2</span> で追加するか、Teams で直接追加する</td></tr>
+    <tr><td>失敗（does not exist など）</td><td>そのアドレスのアカウントがない（入学前・卒業後・学籍番号の誤り）か、チームを変更する権限がない（サインインしたアカウントが所有者か確かめる）</td></tr>
+    <tr><td>チームが一覧に出ない</td><td>GroupId を入力する（7.2 の表）。サインインしたアカウントがそのチームに入っているか確かめる</td></tr>
+    <tr><td>追加したのに Teams に出ない</td><td>Teams のアプリに表示されるまで、しばらく時間がかかることがある</td></tr>
+    <tr><td>文字化けして動かない</td><td>ps1 が BOM なしで保存されている。UTF-8（BOM 付き）で保存し直す</td></tr>
+    <tr><td>「MicrosoftTeams モジュールが入っていません」</td><td>7.2 の 1 を行う</td></tr>
+  </tbody>
+</table>
+
+<!-- ===================== 8. トラブル ===================== -->
+<h1 class="chapter" id="h8"><span class="no">8</span>トラブル対応の早見表</h1>
 <table class="t compact">
   <thead><tr><th>症状</th><th>まず見るところ</th><th>主な対応</th></tr></thead>
   <tbody>
@@ -626,18 +760,20 @@ php tools/roster_migration_sql.php --check</pre>
     <tr><td>名簿が「反映失敗」</td><td>提出詳細の失敗理由、<code>kintone_manager.log</code> の <code>[roster]</code> 行</td><td>管理画面マニュアル 3.6 の表のとおり</td></tr>
     <tr><td>フォームに団体が出ない</td><td>団体管理の「Forms の団体選択」の理由、ID7 の活動状況・格</td><td>ID7 を直して「Forms の団体一覧を更新」</td></tr>
     <tr><td>確認コードが届かない（名簿）</td><td>団体管理の団体メール、SMTP</td><td>団体メールを直す（変えると古い確認コードは失効する）</td></tr>
+    <tr><td>Teams の団体幹部チームに追加できない</td><td>ps1 の「追加できない行」「失敗」の理由、<code>tools/teams/logs</code> の結果</td><td>7.5 のとおり</td></tr>
   </tbody>
 </table>
 
 <!-- ===================== 付録 ===================== -->
-<h1 class="chapter" id="h8"><span class="no">付</span>参考資料・ほかのサイトの画面</h1>
+<h1 class="chapter" id="h9"><span class="no">付</span>参考資料・ほかのサイトの画面</h1>
 <h2>参考資料</h2>
 <table class="t compact">
   <thead><tr><th>資料</th><th>場所</th><th>内容</th></tr></thead>
   <tbody>
     <tr><th>管理画面 利用マニュアル</th><td><code>docs/manuals/admin_manual.pdf</code></td><td>予約管理・フォーム管理・kintone管理の使い方</td></tr>
-    <tr><th>部員名簿連携の文書</th><td><code>docs/roster/</code></td><td>README（全体）・setup（設定）・runbook（運用）・verification（確認コード）・phase2（役員）・phase3（団体管理）</td></tr>
-    <tr><th>プルリクエスト</th><td>GitHub の PR #1〜#19</td><td>各変更の設計・確認結果・本番の作業・置くファイル</td></tr>
+    <tr><th>部員名簿連携の文書</th><td><code>docs/roster/</code></td><td>README（全体）・setup（設定）・runbook（運用）・verification（確認コード）・phase2（役員）・phase3（団体管理）・teams（幹部の抽出と Teams）</td></tr>
+    <tr><th>Teams の ps1</th><td><code>tools/teams/</code></td><td><code>officer_team.ps1</code>・<code>officer_team.cmd</code>。団体幹部チームへの追加・削除（第7章）。ウェブには置かない</td></tr>
+    <tr><th>プルリクエスト</th><td>GitHub の PR #1〜#22</td><td>各変更の設計・確認結果・本番の作業・置くファイル</td></tr>
     <tr><th>予約サイトの利用者マニュアル</th><td><code>public_html/book/manuals/booking_user_manual.pdf</code></td><td>利用者向けの予約の方法</td></tr>
     <tr><th>この資料の元ファイル</th><td><code>docs/manuals/handover.html</code></td><td>Chrome で PDF に書き出して作成。更新したら PDF も作り直す</td></tr>
   </tbody>
