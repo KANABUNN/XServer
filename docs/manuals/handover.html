@@ -30,7 +30,7 @@
   <div>
     <table class="meta">
       <tr><th>対象</th><td>総合管理の Web システム（予約・フォーム・kintone連携 ほか）の開発と運用を引き継ぐ人</td></tr>
-      <tr><th>時点</th><td>2026年12月11日（PR #22 マージ後）</td></tr>
+      <tr><th>時点</th><td>2026年12月16日（PR #24 マージ後）</td></tr>
       <tr><th>リポジトリ</th><td><code>github.com/KANABUNN/XServer</code>（<strong>公開リポジトリ</strong>）</td></tr>
       <tr><th>表記</th><td><span class="req">【要確認】</span>は、この資料の作成時に確認できなかった事項です。前任者に確認して書き足してください。パスワード・API トークンなどの秘密情報はこの資料に書いていません。</td></tr>
     </table>
@@ -392,6 +392,8 @@
     <tr><td>#20</td><td class="nowrap">2026-12-04</td><td>管理画面の利用マニュアルと、この引継ぎ資料を追加（<code>docs/manuals/</code>）</td></tr>
     <tr><td>#21</td><td class="nowrap">2026-12-04</td><td>共通アカウント管理で kintone管理の権限を付けられるようにする</td></tr>
     <tr><td>#22</td><td class="nowrap">2026-12-11</td><td><b>幹部の抽出</b>：受理した名簿の幹部を抽出し、Teams の団体幹部チームへ追加できるようにする（第7章）</td></tr>
+    <tr><td>#23</td><td class="nowrap">2026-12-11</td><td>管理画面マニュアルとこの資料に、幹部の抽出（Teams）と Teams の団体幹部チームの手順を加える</td></tr>
+    <tr><td>#24</td><td class="nowrap">2026-12-16</td><td>フォーム管理の基本設定を、設定ごとのボタン（今の設定を表示）とダイアログにする。ダイアログごとに保存し、空のフォームも作成時に非公開で作る（#16 の折りたたみ式から変更）</td></tr>
   </tbody>
 </table>
 
@@ -400,7 +402,7 @@
   <thead><tr><th>機能</th><th>状況</th><th>メモ</th></tr></thead>
   <tbody>
     <tr><td>予約・パスコード・カレンダー</td><td><span class="b ok">運用中</span></td><td>期限切れパスコードの自動削除（毎時）も稼働</td></tr>
-    <tr><td>フォーム・フォーム管理</td><td><span class="b ok">運用中</span></td><td>#16 で基本設定の画面を変更</td></tr>
+    <tr><td>フォーム・フォーム管理</td><td><span class="b ok">運用中</span></td><td>#24 で基本設定をボタン＋ダイアログ式に変更（12/16 マージ）。本番への配置は下のチェックリスト</td></tr>
     <tr><td>メール管理・備品貸出・ToDo・バックアップ・共通アカウント</td><td><span class="b ok">運用中</span></td><td>個々の運用状況は前任者に確認 <span class="req">【要確認】</span></td></tr>
     <tr><td>部員名簿 第1段階（ID20 への反映）</td><td><span class="b ok">本番で試行済み</span></td><td>本番での試行は成功</td></tr>
     <tr><td>部員名簿 第2段階（役員 ID22／ID21）</td><td><span class="b info">実装済み・対象を指定して運用</span></td><td>2027年度に「まとめて指定」で全団体へ広げる予定（#12）</td></tr>
@@ -421,6 +423,11 @@
   <li>本番に7ファイルを置く：<code>apps/roster_core/</code> の <code>officer_export.php</code>・<code>bootstrap.php</code>、<code>public_html/kintone/</code> の <code>officers.php</code>・<code>api/officer_export.php</code>・<code>_layout.php</code>・<code>assets/css/app.css</code>・<code>assets/js/app.js</code>（DB の変更はない）</li>
   <li>ps1 を使う PC に MicrosoftTeams モジュールを入れ、サインインするアカウントを団体幹部用チームの所有者にする（7.2）</li>
   <li>実際の Teams での追加・削除は、まだ試していない。最初は少人数のテスト用のチームで試す</li>
+</ul>
+<h3>本番で使い始めるための作業（フォーム管理の基本設定のダイアログ化・#24）</h3>
+<ul class="chk">
+  <li>本番に5ファイルを<strong>まとめて</strong>置く：<code>apps/forms_module.php</code>、<code>public_html/forms/</code> の <code>admin.php</code>・<code>api/admin_forms.php</code>・<code>assets/css/app.css</code>・<code>assets/js/admin.js</code>（DB の変更はない。新しい画面は新しい API を使うので、一部だけ置くと保存できない）</li>
+  <li>置いたあとフォーム管理を開き直し、基本設定タブが設定ごとのボタンになっていること、ダイアログで保存できることを確かめる（管理画面マニュアル 2.3）</li>
 </ul>
 <h3>今後の予定</h3>
 <ul class="dots">
