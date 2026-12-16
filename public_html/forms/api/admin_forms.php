@@ -139,6 +139,92 @@ if ($action === 'copy') {
     ]);
 }
 
+if ($action === 'create') {
+    // 空のフォームを非公開で作る（設定は作成後に基本設定のダイアログで1つずつ保存する）
+    try {
+        $form = forms_create_form([
+            'name' => (string)($data['name'] ?? ''),
+            'folder_id' => $data['folder_id'] ?? null,
+            'form_type' => (string)($data['form_type'] ?? 'standard'),
+            'roster_fiscal_year' => $data['roster_fiscal_year'] ?? '',
+        ]);
+        forms_admin_audit_log('form.create', 'managed_form', (int)($form['id'] ?? 0), [
+            'slug' => (string)($form['slug'] ?? ''),
+            'name' => (string)($form['name'] ?? ''),
+            'form_type' => (string)($form['settings']['form_type'] ?? 'standard'),
+        ], $actor);
+    } catch (InvalidArgumentException $e) {
+        json_response(['ok' => false, 'message' => $e->getMessage()], 422);
+    } catch (Throwable $e) {
+        error_log('[forms admin_forms create] ' . (string)$e);
+        json_response(['ok' => false, 'message' => 'フォームの作成に失敗しました。時間をおいて再試行してください。'], 500);
+    }
+
+    json_response([
+        'ok' => true,
+        'message' => 'フォームを非公開で作成しました。設定を確認してから公開してください。',
+        'form' => $form,
+        'forms' => forms_fetch_forms(false),
+        'folders' => forms_fetch_folders(),
+    ]);
+}
+
+if ($action === 'update_settings') {
+    // 基本設定のダイアログごとの保存。送った設定だけを変え、追加項目には触れない
+    $formId = (int)($data['form_id'] ?? 0);
+    $changes = is_array($data['changes'] ?? null) ? $data['changes'] : [];
+
+    try {
+        $before = forms_load_form($formId);
+        if (!$before) {
+            throw new InvalidArgumentException('更新対象のフォームが見つかりません。');
+        }
+        $form = forms_save_settings_changes($formId, $changes);
+        forms_admin_audit_log('form.update_settings', 'managed_form', $formId, [
+            'changes' => forms_settings_audit_changes($before, $form, array_keys($changes)),
+        ], $actor);
+    } catch (InvalidArgumentException $e) {
+        json_response(['ok' => false, 'message' => $e->getMessage()], 422);
+    } catch (Throwable $e) {
+        error_log('[forms admin_forms update_settings] ' . (string)$e);
+        json_response(['ok' => false, 'message' => '設定の保存に失敗しました。時間をおいて再試行してください。'], 500);
+    }
+
+    json_response([
+        'ok' => true,
+        'message' => '設定を保存しました。',
+        'form' => $form,
+        'forms' => forms_fetch_forms(false),
+        'folders' => forms_fetch_folders(),
+    ]);
+}
+
+if ($action === 'save_fields') {
+    // 追加項目タブの保存。基本設定には触れない
+    $formId = (int)($data['form_id'] ?? 0);
+
+    try {
+        $form = forms_save_form_fields($formId, is_array($data['fields'] ?? null) ? $data['fields'] : []);
+        forms_admin_audit_log('form.save_fields', 'managed_form', $formId, [
+            'field_count' => count((array)($form['fields'] ?? [])),
+        ], $actor);
+    } catch (InvalidArgumentException $e) {
+        json_response(['ok' => false, 'message' => $e->getMessage()], 422);
+    } catch (Throwable $e) {
+        error_log('[forms admin_forms save_fields] ' . (string)$e);
+        json_response(['ok' => false, 'message' => '追加項目の保存に失敗しました。時間をおいて再試行してください。'], 500);
+    }
+
+    json_response([
+        'ok' => true,
+        'message' => '追加項目を保存しました。',
+        'form' => $form,
+        'forms' => forms_fetch_forms(false),
+        'folders' => forms_fetch_folders(),
+    ]);
+}
+
+// 以前の画面（基本設定と追加項目をまとめて保存）との互換のために残す
 if ($action !== 'save') {
     json_response(['ok' => false, 'message' => '未対応の操作です。'], 422);
 }

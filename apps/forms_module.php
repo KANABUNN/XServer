@@ -1078,7 +1078,11 @@ function forms_auto_field_key(int $position, array $usedKeys, array $explicitKey
     return $key;
 }
 
-function forms_save_form(array $formData, array $fields): array
+/**
+ * フォームを保存する。$replaceFields が false のときは追加項目（managed_form_fields）に触れない
+ * （基本設定のダイアログから設定だけを保存するとき。forms_save_settings_changes() を参照）。
+ */
+function forms_save_form(array $formData, array $fields, bool $replaceFields = true): array
 {
     forms_bootstrap();
     $pdo = forms_db();
@@ -1179,30 +1183,14 @@ function forms_save_form(array $formData, array $fields): array
             $payload[':id'] = $id;
             $stmt->execute($payload);
             $formId = $id;
-
-            $deleteStmt = $pdo->prepare('DELETE FROM managed_form_fields WHERE form_id = :form_id');
-            $deleteStmt->execute([':form_id' => $formId]);
         } else {
             $stmt = $pdo->prepare('INSERT INTO managed_forms (folder_id, slug, name, description, is_active, sort_order, settings_json) VALUES (:folder_id, :slug, :name, :description, :is_active, :sort_order, :settings_json)');
             $stmt->execute($payload);
             $formId = (int)$pdo->lastInsertId();
         }
 
-        $insertFieldStmt = $pdo->prepare('INSERT INTO managed_form_fields (form_id, field_key, field_label, field_type, placeholder, help_text, options_json, default_value, is_required, is_enabled, sort_order) VALUES (:form_id, :field_key, :field_label, :field_type, :placeholder, :help_text, :options_json, :default_value, :is_required, :is_enabled, :sort_order)');
-        foreach (forms_sanitize_fields($fields) as $field) {
-            $insertFieldStmt->execute([
-                ':form_id' => $formId,
-                ':field_key' => $field['field_key'],
-                ':field_label' => $field['field_label'],
-                ':field_type' => $field['field_type'],
-                ':placeholder' => $field['placeholder'] !== '' ? $field['placeholder'] : null,
-                ':help_text' => $field['help_text'] !== '' ? $field['help_text'] : null,
-                ':options_json' => $field['options'] ? forms_encode_json($field['options']) : null,
-                ':default_value' => $field['default_value'] !== '' ? $field['default_value'] : null,
-                ':is_required' => $field['is_required'] ? 1 : 0,
-                ':is_enabled' => $field['is_enabled'] ? 1 : 0,
-                ':sort_order' => $field['sort_order'],
-            ]);
+        if ($replaceFields) {
+            forms_write_form_fields($pdo, $formId, $fields);
         }
         $pdo->commit();
     } catch (Throwable $e) {
@@ -1213,6 +1201,189 @@ function forms_save_form(array $formData, array $fields): array
     }
 
     return forms_load_form($formId) ?? [];
+}
+
+/** 追加項目を入れ替える（呼び出し側のトランザクションの中で使う） */
+function forms_write_form_fields(PDO $pdo, int $formId, array $fields): void
+{
+    $deleteStmt = $pdo->prepare('DELETE FROM managed_form_fields WHERE form_id = :form_id');
+    $deleteStmt->execute([':form_id' => $formId]);
+
+    $insertFieldStmt = $pdo->prepare('INSERT INTO managed_form_fields (form_id, field_key, field_label, field_type, placeholder, help_text, options_json, default_value, is_required, is_enabled, sort_order) VALUES (:form_id, :field_key, :field_label, :field_type, :placeholder, :help_text, :options_json, :default_value, :is_required, :is_enabled, :sort_order)');
+    foreach (forms_sanitize_fields($fields) as $field) {
+        $insertFieldStmt->execute([
+            ':form_id' => $formId,
+            ':field_key' => $field['field_key'],
+            ':field_label' => $field['field_label'],
+            ':field_type' => $field['field_type'],
+            ':placeholder' => $field['placeholder'] !== '' ? $field['placeholder'] : null,
+            ':help_text' => $field['help_text'] !== '' ? $field['help_text'] : null,
+            ':options_json' => $field['options'] ? forms_encode_json($field['options']) : null,
+            ':default_value' => $field['default_value'] !== '' ? $field['default_value'] : null,
+            ':is_required' => $field['is_required'] ? 1 : 0,
+            ':is_enabled' => $field['is_enabled'] ? 1 : 0,
+            ':sort_order' => $field['sort_order'],
+        ]);
+    }
+}
+
+/**
+ * 保存済みのフォームを、forms_save_form() に渡す形（管理画面の入力欄と同じキー）に直す。
+ * 一部の設定だけを変えて保存するときや、複製するときの元にする。
+ */
+function forms_form_data_from_record(array $form): array
+{
+    $settings = is_array($form['settings'] ?? null) ? $form['settings'] : forms_default_settings();
+    return [
+        'id' => (int)($form['id'] ?? 0),
+        'folder_id' => $form['folder_id'] ?? null,
+        'name' => (string)($form['name'] ?? ''),
+        'slug' => (string)($form['slug'] ?? ''),
+        'description' => (string)($form['description'] ?? ''),
+        'is_active' => (bool)($form['is_active'] ?? false),
+        'sort_order' => (int)($form['sort_order'] ?? 0),
+        'enable_date_field' => (bool)($settings['enable_date_field'] ?? true),
+        'date_required' => (bool)($settings['date_required'] ?? false),
+        'date_label' => (string)($settings['date_label'] ?? '希望日'),
+        'allow_file_upload' => (bool)($settings['allow_file_upload'] ?? false),
+        'file_required' => (bool)($settings['file_required'] ?? false),
+        'file_label' => (string)($settings['file_label'] ?? '添付ファイル'),
+        'allowed_extensions' => (string)($settings['allowed_extensions'] ?? forms_default_settings()['allowed_extensions']),
+        'max_upload_size_mb' => (int)($settings['max_upload_size_mb'] ?? 5),
+        'max_upload_files' => (int)($settings['max_upload_files'] ?? 1),
+        'distribution_enabled' => (bool)($settings['distribution_enabled'] ?? false),
+        'distribution_title' => (string)($settings['distribution_title'] ?? ''),
+        'distribution_body' => (string)($settings['distribution_body'] ?? ''),
+        'distribution_download_label' => (string)($settings['distribution_download_label'] ?? '資料をダウンロード'),
+        'public_start_date' => (string)($settings['public_start_date'] ?? ''),
+        'public_start_time' => (string)($settings['public_start_time'] ?? ''),
+        'public_end_date' => (string)($settings['public_end_date'] ?? ''),
+        'public_end_time' => (string)($settings['public_end_time'] ?? ''),
+        'submit_button_label' => (string)($settings['submit_button_label'] ?? '送信する'),
+        'completion_message' => (string)($settings['completion_message'] ?? '送信を受け付けました。'),
+        'form_type' => (string)($settings['form_type'] ?? 'standard'),
+        'roster_fiscal_year' => $settings['roster_fiscal_year'] ?? '',
+        'roster_phone_required_scope' => (string)($settings['roster_phone_required_scope'] ?? 'officers'),
+        'roster_phone_required_manager' => (bool)($settings['roster_phone_required_manager'] ?? false),
+        'roster_officer_sync' => (bool)($settings['roster_officer_sync'] ?? false),
+        'roster_review_notify' => (bool)($settings['roster_review_notify'] ?? true),
+    ];
+}
+
+/**
+ * 空のフォームを作る。意図しない公開を防ぐため、コピーと同じく必ず非公開で作る。
+ * 種類（通常のフォーム／部員名簿）はここで決め、あとから変えない。
+ */
+function forms_create_form(array $input): array
+{
+    $formType = (string)($input['form_type'] ?? 'standard') === 'roster' ? 'roster' : 'standard';
+    $settings = forms_default_settings();
+    $settings['form_type'] = $formType;
+    if ($formType === 'roster') {
+        // 部員名簿は日付入力・添付を使わない
+        $settings['enable_date_field'] = false;
+        $settings['allow_file_upload'] = false;
+        $settings['roster_fiscal_year'] = $input['roster_fiscal_year'] ?? '';
+    }
+
+    $formData = forms_form_data_from_record([
+        'id' => 0,
+        'folder_id' => $input['folder_id'] ?? null,
+        'name' => trim((string)($input['name'] ?? '')),
+        'slug' => '',
+        'description' => '',
+        'is_active' => false,
+        'sort_order' => 0,
+        'settings' => $settings,
+    ]);
+    return forms_save_form($formData, []);
+}
+
+/** 基本設定のダイアログから変えられる項目（フォームの種類は作成後に変えないので含めない） */
+function forms_settings_editable_keys(): array
+{
+    return [
+        'name', 'slug', 'description', 'folder_id', 'sort_order', 'is_active',
+        'roster_fiscal_year', 'roster_phone_required_scope', 'roster_phone_required_manager', 'roster_officer_sync', 'roster_review_notify',
+        'public_start_date', 'public_start_time', 'public_end_date', 'public_end_time',
+        'enable_date_field', 'date_required', 'date_label',
+        'allow_file_upload', 'file_required', 'file_label', 'max_upload_size_mb', 'max_upload_files', 'allowed_extensions',
+        'distribution_enabled', 'distribution_title', 'distribution_body', 'distribution_download_label',
+        'submit_button_label', 'completion_message',
+    ];
+}
+
+/**
+ * 指定した設定だけを変えて保存する（基本設定のダイアログごとの保存）。
+ * 送られていない設定は保存済みの値のまま残し、追加項目には触れない。検査は forms_save_form() と同じ。
+ */
+function forms_save_settings_changes(int $formId, array $changes): array
+{
+    forms_bootstrap();
+    if ($formId < 1) {
+        throw new InvalidArgumentException('更新対象のフォームが不正です。');
+    }
+    if (array_diff(array_keys($changes), forms_settings_editable_keys()) !== []) {
+        throw new InvalidArgumentException('未対応の設定が指定されました。');
+    }
+    if ($changes === []) {
+        throw new InvalidArgumentException('変更内容が指定されていません。');
+    }
+    $form = forms_load_form($formId);
+    if (!$form) {
+        throw new InvalidArgumentException('更新対象のフォームが見つかりません。');
+    }
+
+    $formData = array_merge(forms_form_data_from_record($form), $changes);
+    $formData['id'] = $formId;
+    return forms_save_form($formData, [], false);
+}
+
+/** 追加項目だけを保存する（基本設定には触れない） */
+function forms_save_form_fields(int $formId, array $fields): array
+{
+    forms_bootstrap();
+    $form = $formId > 0 ? forms_load_form($formId) : null;
+    if (!$form) {
+        throw new InvalidArgumentException('更新対象のフォームが見つかりません。');
+    }
+    if ((string)($form['settings']['form_type'] ?? 'standard') === 'roster') {
+        throw new InvalidArgumentException('部員名簿フォームには追加項目を設定できません。');
+    }
+
+    $pdo = forms_db();
+    $pdo->beginTransaction();
+    try {
+        forms_write_form_fields($pdo, $formId, $fields);
+        $pdo->prepare('UPDATE managed_forms SET updated_at = CURRENT_TIMESTAMP WHERE id = :id')->execute([':id' => $formId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+
+    return forms_load_form($formId) ?? [];
+}
+
+/** 監査ログ用：変えた設定の前後の値（長い文章は先頭だけ） */
+function forms_settings_audit_changes(array $before, array $after, array $keys): array
+{
+    $topLevel = ['name', 'slug', 'description', 'folder_id', 'sort_order', 'is_active'];
+    $value = static function (array $form, string $key) use ($topLevel) {
+        $raw = in_array($key, $topLevel, true) ? ($form[$key] ?? null) : ($form['settings'][$key] ?? null);
+        return is_string($raw) && mb_strlen($raw, 'UTF-8') > 200 ? mb_substr($raw, 0, 200, 'UTF-8') . '…' : $raw;
+    };
+    $changes = [];
+    foreach ($keys as $key) {
+        $old = $value($before, (string)$key);
+        $new = $value($after, (string)$key);
+        if (forms_encode_json($old) !== forms_encode_json($new)) {
+            $changes[$key] = ['before' => $old, 'after' => $new];
+        }
+    }
+    return $changes;
 }
 
 /**
@@ -1340,50 +1511,23 @@ function forms_duplicate_form(int $sourceFormId, array $overrides = []): array
         throw new InvalidArgumentException('コピー元のフォームが見つかりません。');
     }
 
-    $sourceSettings = is_array($source['settings'] ?? null) ? $source['settings'] : forms_default_settings();
     $name = trim((string)($overrides['name'] ?? ''));
     if ($name === '') {
         $name = (string)$source['name'] . '（コピー）';
     }
 
-    $formData = [
+    $formData = array_merge(forms_form_data_from_record($source), [
         'id' => 0,
         'folder_id' => array_key_exists('folder_id', $overrides)
             ? $overrides['folder_id']
             : ($source['folder_id'] ?? null),
         'name' => $name,
         'slug' => trim((string)($overrides['slug'] ?? '')) ?: (string)$source['slug'] . '-copy',
-        'description' => (string)($source['description'] ?? ''),
         // コピー直後の意図しない公開を防ぐため、必ず非公開で作成する。
         'is_active' => false,
-        'sort_order' => (int)($source['sort_order'] ?? 0),
-        'enable_date_field' => (bool)($sourceSettings['enable_date_field'] ?? true),
-        'date_required' => (bool)($sourceSettings['date_required'] ?? false),
-        'date_label' => (string)($sourceSettings['date_label'] ?? '希望日'),
-        'allow_file_upload' => (bool)($sourceSettings['allow_file_upload'] ?? false),
-        'file_required' => (bool)($sourceSettings['file_required'] ?? false),
-        'file_label' => (string)($sourceSettings['file_label'] ?? '添付ファイル'),
-        'allowed_extensions' => (string)($sourceSettings['allowed_extensions'] ?? forms_default_settings()['allowed_extensions']),
-        'max_upload_size_mb' => (int)($sourceSettings['max_upload_size_mb'] ?? 5),
-        'max_upload_files' => (int)($sourceSettings['max_upload_files'] ?? 1),
-        'distribution_enabled' => (bool)($sourceSettings['distribution_enabled'] ?? false),
-        'distribution_title' => (string)($sourceSettings['distribution_title'] ?? ''),
-        'distribution_body' => (string)($sourceSettings['distribution_body'] ?? ''),
-        'distribution_download_label' => (string)($sourceSettings['distribution_download_label'] ?? '資料をダウンロード'),
-        'public_start_date' => (string)($sourceSettings['public_start_date'] ?? ''),
-        'public_start_time' => (string)($sourceSettings['public_start_time'] ?? ''),
-        'public_end_date' => (string)($sourceSettings['public_end_date'] ?? ''),
-        'public_end_time' => (string)($sourceSettings['public_end_time'] ?? ''),
-        'submit_button_label' => (string)($sourceSettings['submit_button_label'] ?? '送信する'),
-        'completion_message' => (string)($sourceSettings['completion_message'] ?? '送信を受け付けました。'),
-        'form_type' => (string)($sourceSettings['form_type'] ?? 'standard'),
-        'roster_fiscal_year' => $sourceSettings['roster_fiscal_year'] ?? '',
-        'roster_phone_required_scope' => (string)($sourceSettings['roster_phone_required_scope'] ?? 'officers'),
-        'roster_phone_required_manager' => (bool)($sourceSettings['roster_phone_required_manager'] ?? false),
         // 複製したフォームの役員連携は、設定者が明示するまで有効にしない
         'roster_officer_sync' => false,
-        'roster_review_notify' => (bool)($sourceSettings['roster_review_notify'] ?? true),
-    ];
+    ]);
 
     $fields = array_map(static function (array $field): array {
         return [
