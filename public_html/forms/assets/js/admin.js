@@ -201,7 +201,7 @@ const icon = (name, cls) => (window.UI ? UI.icon(name, cls) : '');
 function switchWorkspaceTab(tab) {
   let nextTab = WORKSPACE_TABS.has(tab) ? tab : 'overview';
   // 部員名簿フォームには追加項目がない
-  if (nextTab === 'fields' && editorFormType() === 'roster') nextTab = 'settings';
+  if (nextTab === 'fields' && formTypeOf(getActiveForm()) === 'roster') nextTab = 'settings';
   const changed = adminState.activeWorkspaceTab !== nextTab;
   adminState.activeWorkspaceTab = nextTab;
   if (changed && window.scrollY > 120) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -340,12 +340,17 @@ function renderDistributionFileStatus(form = null) {
   }).join('');
 }
 
+// 保存の結果（form / forms / folders）を取り込み、選んでいるフォームの表示を描き直す。
+// 開いているダイアログの入力欄には触れない（配布ファイルの一覧だけは描き直す）
 function mergeUpdatedForm(result = {}) {
   if (Array.isArray(result.forms)) {
     adminState.forms = result.forms;
   } else if (result.form?.id) {
     const index = adminState.forms.findIndex((form) => form.id === result.form.id);
     if (index >= 0) adminState.forms[index] = result.form;
+  }
+  if (Array.isArray(result.folders)) {
+    adminState.folders = result.folders;
   }
   if (result.form?.id) {
     adminState.activeFormId = result.form.id;
@@ -356,6 +361,7 @@ function mergeUpdatedForm(result = {}) {
   renderWorkspaceHeader(activeForm);
   renderSelectedFormSidebar(activeForm);
   renderOverview(activeForm);
+  renderSettingsTiles(activeForm);
   renderDistributionFileStatus(activeForm);
 }
 
@@ -884,22 +890,6 @@ function closeFormContextMenu({ restoreFocus = false, force = false } = {}) {
   }
 }
 
-function syncQuickUpdatedEditor(form, changes) {
-  if (!form || form.id !== adminState.activeFormId) return;
-  const editor = document.getElementById('form-editor');
-  if (!editor) return;
-  if (Object.prototype.hasOwnProperty.call(changes, 'name')) {
-    editor.elements.name.value = form.name;
-  }
-  if (Object.prototype.hasOwnProperty.call(changes, 'is_active')) {
-    editor.elements.is_active.checked = Boolean(form.is_active);
-  }
-  if (Object.prototype.hasOwnProperty.call(changes, 'folder_id') && editor.elements.folder_id) {
-    editor.elements.folder_id.innerHTML = buildFolderOptions(form.folder_id || null);
-    editor.elements.folder_id.value = form.folder_id ? String(form.folder_id) : '';
-  }
-}
-
 async function quickUpdateFormFromContextMenu(changes, successMessage) {
   const formId = formContextMenuState.formId;
   const openedByKeyboard = formContextMenuState.openedByKeyboard;
@@ -936,7 +926,8 @@ async function quickUpdateFormFromContextMenu(changes, successMessage) {
       renderWorkspaceHeader(activeForm);
       renderSelectedFormSidebar(activeForm);
       renderOverview(activeForm);
-      syncQuickUpdatedEditor(activeForm, changes);
+      // 基本設定のダイアログは開くたびに保存済みの値を入れるので、ボタンの表示だけ直す
+      renderSettingsTiles(activeForm);
     }
     showFlashMessage(successMessage || result.message || 'フォームを更新しました。', 'success', {
       title: '簡易操作を保存しました',
@@ -1182,9 +1173,9 @@ function renderWorkspaceHeader(form) {
   const meta = document.getElementById('workspace-meta');
 
   if (!form) {
-    name.textContent = '新しいフォーム';
-    description.textContent = '基本設定を入力して「設定を保存」で作成します';
-    meta.innerHTML = '<span class="badge badge--warning">未保存</span>';
+    name.textContent = 'フォームがありません';
+    description.textContent = '左の「新しいフォーム」から作成します';
+    meta.innerHTML = '';
     return;
   }
 
@@ -1326,107 +1317,463 @@ function renderOverview(form) {
   }
 }
 
-function fillEditor(form) {
-  const editor = document.getElementById('form-editor');
-  if (!editor) return;
+const formTypeOf = (form) => (form?.settings?.form_type === 'roster' ? 'roster' : 'standard');
 
-  editor.reset();
-  editor.elements.id.value = form?.id || 0;
-  editor.elements.name.value = form?.name || '';
-  editor.elements.slug.value = form?.slug || '';
-  editor.elements.description.value = form?.description || '';
-  if (editor.elements.folder_id) {
-    editor.elements.folder_id.innerHTML = buildFolderOptions(form?.folder_id || null);
-    editor.elements.folder_id.value = form?.folder_id ? String(form.folder_id) : '';
-  }
-  editor.elements.is_active.checked = form ? Boolean(form.is_active) : true;
-  editor.elements.sort_order.value = form?.sort_order ?? 0;
-  editor.elements.enable_date_field.checked = form?.settings?.enable_date_field ?? true;
-  editor.elements.date_required.checked = form?.settings?.date_required ?? false;
-  editor.elements.date_label.value = form?.settings?.date_label || '希望日';
-  editor.elements.allow_file_upload.checked = form?.settings?.allow_file_upload ?? false;
-  editor.elements.file_required.checked = form?.settings?.file_required ?? false;
-  editor.elements.file_label.value = form?.settings?.file_label || '添付ファイル';
-  editor.elements.allowed_extensions.value = form?.settings?.allowed_extensions || 'pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,zip';
-  editor.elements.max_upload_size_mb.value = form?.settings?.max_upload_size_mb ?? 5;
-  if (editor.elements.max_upload_files) editor.elements.max_upload_files.value = form?.settings?.max_upload_files ?? 1;
-  if (editor.elements.distribution_enabled) {
-    editor.elements.distribution_enabled.checked = form?.settings?.distribution_enabled ?? false;
-    editor.elements.distribution_title.value = form?.settings?.distribution_title || '';
-    editor.elements.distribution_body.value = form?.settings?.distribution_body || '';
-    editor.elements.distribution_download_label.value = form?.settings?.distribution_download_label || '資料をダウンロード';
-  }
-  renderDistributionFileStatus(form);
-  const distributionFileInput = document.getElementById('distribution-file-input');
-  if (distributionFileInput) distributionFileInput.value = '';
-  editor.elements.public_start_date.value = form?.settings?.public_start_date || '';
-  editor.elements.public_start_time.value = form?.settings?.public_start_time || '';
-  editor.elements.public_end_date.value = form?.settings?.public_end_date || '';
-  editor.elements.public_end_time.value = form?.settings?.public_end_time || '';
-  editor.elements.submit_button_label.value = form?.settings?.submit_button_label || '送信する';
-  editor.elements.completion_message.value = form?.settings?.completion_message || '送信を受け付けました。';
-  editor.elements.form_type.value = form?.settings?.form_type === 'roster' ? 'roster' : 'standard';
-  editor.elements.roster_fiscal_year.value = form?.settings?.roster_fiscal_year || '';
-  editor.elements.roster_phone_required_scope.value = form?.settings?.roster_phone_required_scope || 'officers';
-  editor.elements.roster_phone_required_manager.checked = Boolean(form?.settings?.roster_phone_required_manager);
-  editor.elements.roster_officer_sync.checked = Boolean(form?.settings?.roster_officer_sync);
-  // 設定がない（通知を入れる前に作った）フォームも通知する
-  editor.elements.roster_review_notify.checked = form?.settings?.roster_review_notify !== false;
-  syncFormTypeVisibility(editor);
-
+// 追加項目タブの入力欄を、保存済みの追加項目で作り直す
+function fillFieldsEditor(form) {
   const fieldRoot = document.getElementById('field-builder-list');
-  fieldRoot.innerHTML = '';
-  (form?.fields || []).forEach((field) => fieldRoot.appendChild(fieldRowDataToHtml(field)));
+  if (fieldRoot) {
+    fieldRoot.innerHTML = '';
+    (form?.fields || []).forEach((field) => fieldRoot.appendChild(fieldRowDataToHtml(field)));
+  }
   syncDeleteButtonState(form);
-  syncSettingsSections(editor, { resetOpen: true });
 }
 
-/* ---- 基本設定の開閉（使っている設定は開いた状態で表示し、閉じていても状態を見出しに出す） ---- */
-const shortDate = (value) => String(value || '').replaceAll('-', '/');
-const shortText = (value, length = 18) => {
-  const text = String(value || '');
-  return text.length > length ? `${text.slice(0, length)}…` : text;
+/* ---- 基本設定：設定ごとのボタン（今の設定を表示）と、押すと開くダイアログ ----
+   ダイアログは開くたびに保存済みの値を入れ、「保存」でその設定だけを保存する（action: update_settings）。 */
+// フォームの列（managed_forms）にある設定。ほかは settings_json の中
+const FORM_RECORD_SETTING_KEYS = new Set(['name', 'slug', 'description', 'folder_id', 'sort_order', 'is_active']);
+// 保存済みの設定に値がないときに入れる値（今までの入力欄の初期値と同じ）
+const SETTING_DEFAULTS = {
+  enable_date_field: true,
+  date_required: false,
+  date_label: '希望日',
+  allow_file_upload: false,
+  file_required: false,
+  file_label: '添付ファイル',
+  allowed_extensions: 'pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,zip',
+  max_upload_size_mb: 5,
+  max_upload_files: 1,
+  distribution_enabled: false,
+  distribution_title: '',
+  distribution_body: '',
+  distribution_download_label: '資料をダウンロード',
+  public_start_date: '',
+  public_start_time: '',
+  public_end_date: '',
+  public_end_time: '',
+  submit_button_label: '送信する',
+  completion_message: '送信を受け付けました。',
+  roster_fiscal_year: '',
+  roster_phone_required_scope: 'officers',
+  roster_phone_required_manager: false,
+  roster_officer_sync: false,
+  roster_review_notify: true,
 };
-const SETTINGS_SECTION_STATES = {
-  roster: (el) => ({
-    on: true,
-    text: `${el.roster_fiscal_year.value ? `${el.roster_fiscal_year.value}年度` : '対象年度が未設定'}${el.roster_officer_sync.checked ? '・役員の登録も受付' : ''}${el.roster_review_notify.checked ? '・メールで通知' : ''}`,
-  }),
-  period: (el) => {
-    const start = el.public_start_date.value;
-    const end = el.public_end_date.value;
-    const on = Boolean(start || end);
-    return { on, text: on ? `${shortDate(start)} 〜 ${shortDate(end)}` : '常時公開' };
-  },
-  date: (el) => ({
-    on: el.enable_date_field.checked,
-    text: el.enable_date_field.checked ? `表示する（${el.date_required.checked ? '必須' : '任意'}）` : '使わない',
-  }),
-  file: (el) => ({
-    on: el.allow_file_upload.checked,
-    text: el.allow_file_upload.checked ? `受け付ける（${el.file_required.checked ? '必須' : '任意'}・${el.max_upload_files.value || 1}個まで）` : '使わない',
-  }),
-  distribution: (el) => ({ on: el.distribution_enabled.checked, text: el.distribution_enabled.checked ? '表示する' : '使わない' }),
-  submit: (el) => ({
-    on: false,
-    text: el.form_type.value === 'roster'
-      ? `「${shortText(el.completion_message.value || '送信を受け付けました。')}」`
-      : `ボタン「${shortText(el.submit_button_label.value || '送信する', 10)}」`,
-  }),
-  delete: () => ({ on: false, text: '' }),
-};
+// 数値の入力欄を空にして保存したときに送る値（今までの保存と同じ）
+const SETTING_NUMBER_FALLBACKS = { sort_order: 0, max_upload_size_mb: 5, max_upload_files: 1 };
 
-function syncSettingsSections(editor, { resetOpen = false } = {}) {
-  if (!editor) return;
-  editor.querySelectorAll('[data-settings-section]').forEach((section) => {
-    const state = SETTINGS_SECTION_STATES[section.dataset.settingsSection]?.(editor.elements) || { on: false, text: '' };
-    const label = section.querySelector('[data-section-state]');
-    if (label) {
-      label.textContent = state.text;
-      label.classList.toggle('is-on', state.on);
-    }
-    if (resetOpen) section.open = state.on;
+/** 保存済みの設定の値（ない・空のときは今までの入力欄の初期値） */
+function formSettingValue(form, name) {
+  if (FORM_RECORD_SETTING_KEYS.has(name)) {
+    if (name === 'sort_order') return form?.sort_order ?? 0;
+    if (name === 'is_active') return Boolean(form?.is_active);
+    return form?.[name] ?? '';
+  }
+  const value = form?.settings?.[name];
+  const fallback = SETTING_DEFAULTS[name];
+  if (value === undefined || value === null) return fallback ?? '';
+  if (value === '' && typeof fallback === 'string' && fallback !== '') return fallback;
+  return value;
+}
+
+const settingsBadge = (text, tone = '', dot = false) => `<span class="badge${tone ? ` badge--${tone}` : ''}${dot ? ' badge--dot' : ''}">${escapeHtml(text)}</span>`;
+const settingsMuted = (text) => `<span class="text-subtle">${escapeHtml(text)}</span>`;
+const settingsQuoted = (text) => `「${escapeHtml(text)}」`;
+
+/** 公開期間だけで見た受付の状態（公開・非公開は見ない）。境界はサーバーと同じく開始 0:00:00・終了 23:59:59 */
+function periodStatus(settings = {}) {
+  const boundary = (date, time, isEnd) => {
+    if (!date) return null;
+    const at = new Date(`${date}T${time || (isEnd ? '23:59' : '00:00')}:${isEnd ? '59' : '00'}`);
+    return Number.isNaN(at.getTime()) ? null : at;
+  };
+  const start = boundary(settings.public_start_date, settings.public_start_time, false);
+  const end = boundary(settings.public_end_date, settings.public_end_time, true);
+  if (!start && !end) return { key: 'always_open', label: '常時公開', tone: 'success' };
+  const now = new Date();
+  if (start && now < start) return { key: 'scheduled', label: '受付前', tone: 'info' };
+  if (end && now > end) return { key: 'closed', label: '受付終了', tone: 'warning' };
+  return { key: 'open', label: '公開期間内', tone: 'success' };
+}
+
+function formatPeriodBoundary(date, time, isEnd) {
+  const [hours, minutes] = String(time || (isEnd ? '23:59' : '0:00')).split(':');
+  return `${String(date).replaceAll('-', '/')} ${Number(hours)}:${minutes || '00'}`;
+}
+
+function rosterPhoneRequiredLabel(form) {
+  const scope = formSettingValue(form, 'roster_phone_required_scope');
+  if (scope === 'all') return '在籍・入部の全員';
+  if (scope === 'none') return '必須にしない';
+  return `役職のある在籍・入部の部員（マネージャー${formSettingValue(form, 'roster_phone_required_manager') ? 'も含む' : 'は除く'}）`;
+}
+
+// 設定ごとのボタンとダイアログ。fields はダイアログの入力欄の name（保存するときに送る設定）
+const SETTINGS_SECTIONS = [
+  {
+    key: 'basic',
+    title: '基本情報',
+    icon: 'file-text',
+    wide: true,
+    fields: ['name', 'slug', 'description', 'folder_id', 'sort_order', 'is_active'],
+    summary: (form) => ({
+      badges: [
+        form.is_active ? settingsBadge('公開', 'success', true) : settingsBadge('非公開', '', true),
+        formTypeOf(form) === 'roster' ? settingsBadge('部員名簿', 'accent') : settingsBadge('通常のフォーム'),
+      ],
+      rows: [
+        ['フォーム名', escapeHtml(form.name)],
+        ['URL用の名前', form.slug ? `<code>${escapeHtml(form.slug)}</code>` : settingsMuted('未設定')],
+        ['保存先フォルダー', escapeHtml(getFolderPath(form.folder_id))],
+        ['一覧での並び順', escapeHtml(String(form.sort_order ?? 0))],
+        ['説明', form.description ? escapeHtml(form.description) : settingsMuted('未設定'), { span: true, clamp: true }],
+      ],
+    }),
+  },
+  {
+    key: 'roster',
+    title: '部員名簿',
+    icon: 'users',
+    wide: true,
+    only: 'roster',
+    fields: ['roster_fiscal_year', 'roster_phone_required_scope', 'roster_phone_required_manager', 'roster_officer_sync', 'roster_review_notify'],
+    summary: (form) => {
+      const year = formSettingValue(form, 'roster_fiscal_year');
+      return {
+        badges: [year ? settingsBadge(`${year}年度`, 'accent') : settingsBadge('対象年度が未設定', 'warning')],
+        rows: [
+          ['電話番号の必須', escapeHtml(rosterPhoneRequiredLabel(form)), { span: true }],
+          ['役員の登録', formSettingValue(form, 'roster_officer_sync') ? '受け付ける' : settingsMuted('受け付けない')],
+          ['団体メールへの通知', formSettingValue(form, 'roster_review_notify') ? '差し戻し・承認を知らせる' : settingsMuted('知らせない')],
+        ],
+      };
+    },
+  },
+  {
+    key: 'period',
+    title: '公開期間',
+    icon: 'calendar',
+    fields: ['public_start_date', 'public_start_time', 'public_end_date', 'public_end_time'],
+    summary: (form) => {
+      const settings = form.settings || {};
+      const status = periodStatus(settings);
+      // 非公開のフォームでは、期間の状態を色で強調しない
+      const badge = settingsBadge(status.label, form.is_active ? status.tone : '', true);
+      if (status.key === 'always_open') {
+        return { badges: [badge], note: '期間の指定なし（公開している間はいつでも受け付けます）' };
+      }
+      return {
+        badges: [badge],
+        rows: [
+          ['開始', settings.public_start_date ? escapeHtml(formatPeriodBoundary(settings.public_start_date, settings.public_start_time, false)) : settingsMuted('指定なし')],
+          ['終了', settings.public_end_date ? escapeHtml(formatPeriodBoundary(settings.public_end_date, settings.public_end_time, true)) : settingsMuted('指定なし')],
+        ],
+      };
+    },
+  },
+  {
+    key: 'date',
+    title: '日付入力',
+    icon: 'calendar-plus',
+    only: 'standard',
+    fields: ['enable_date_field', 'date_required', 'date_label'],
+    summary: (form) => (formSettingValue(form, 'enable_date_field')
+      ? {
+        badges: [settingsBadge(`表示する（${formSettingValue(form, 'date_required') ? '必須' : '任意'}）`, 'success')],
+        rows: [['項目名', settingsQuoted(formSettingValue(form, 'date_label'))]],
+      }
+      : { off: true, badges: [settingsBadge('使わない')], note: '利用者画面に日付の入力欄を出しません。' }),
+  },
+  {
+    key: 'file',
+    title: '添付ファイル',
+    icon: 'paperclip',
+    only: 'standard',
+    fields: ['allow_file_upload', 'file_required', 'file_label', 'max_upload_size_mb', 'max_upload_files', 'allowed_extensions'],
+    summary: (form) => (formSettingValue(form, 'allow_file_upload')
+      ? {
+        badges: [settingsBadge(`受け付ける（${formSettingValue(form, 'file_required') ? '必須' : '任意'}）`, 'success')],
+        rows: [
+          ['項目名', settingsQuoted(formSettingValue(form, 'file_label'))],
+          ['数と大きさ', escapeHtml(`${formSettingValue(form, 'max_upload_files')}個まで・1ファイル ${formSettingValue(form, 'max_upload_size_mb')}MB まで`)],
+          ['ファイルの種類', escapeHtml(String(formSettingValue(form, 'allowed_extensions')).split(',').map((part) => part.trim()).filter(Boolean).join(', '))],
+        ],
+      }
+      : { off: true, badges: [settingsBadge('使わない')], note: '利用者画面に添付ファイルの欄を出しません。' }),
+  },
+  {
+    key: 'distribution',
+    title: '利用者への配布資料',
+    icon: 'download',
+    only: 'standard',
+    fields: ['distribution_enabled', 'distribution_title', 'distribution_body', 'distribution_download_label'],
+    summary: (form) => {
+      if (!formSettingValue(form, 'distribution_enabled')) {
+        return { off: true, badges: [settingsBadge('使わない')], note: '利用者画面に配布資料を出しません。' };
+      }
+      const files = distributionFiles(form.settings || {});
+      const title = formSettingValue(form, 'distribution_title');
+      return {
+        badges: [settingsBadge('表示する', 'success'), files.length ? '' : settingsBadge('ファイル未登録', 'warning')],
+        rows: [
+          ['見出し', title ? escapeHtml(title) : settingsMuted('未設定')],
+          ['ファイル', files.length ? escapeHtml(`${files.length}件（${files[0].original_name}${files.length > 1 ? ' ほか' : ''}）`) : settingsMuted('まだありません')],
+          ['ボタンの表示', settingsQuoted(formSettingValue(form, 'distribution_download_label'))],
+        ],
+      };
+    },
+  },
+  {
+    key: 'submit',
+    title: '送信時の表示',
+    icon: 'send',
+    fields: ['submit_button_label', 'completion_message'],
+    summary: (form) => ({
+      badges: [],
+      rows: [
+        ...(formTypeOf(form) === 'roster' ? [] : [['送信ボタン', settingsQuoted(formSettingValue(form, 'submit_button_label'))]]),
+        ['送信後のメッセージ', settingsQuoted(formSettingValue(form, 'completion_message')), { clamp: true }],
+      ],
+    }),
+  },
+];
+
+const settingsSection = (key) => SETTINGS_SECTIONS.find((section) => section.key === key) || null;
+const visibleSettingsSections = (form) => SETTINGS_SECTIONS.filter((section) => !section.only || section.only === formTypeOf(form));
+
+function settingsTileHtml(section, form, forceWide = false) {
+  const summary = section.summary(form);
+  const badgesId = `settings-tile-${section.key}-badges`;
+  const summaryId = `settings-tile-${section.key}-summary`;
+  const rows = (summary.rows || []).map(([label, value, options = {}]) => `
+          <div class="fa-tile__row${options.span ? ' is-span' : ''}"><dt>${escapeHtml(label)}</dt><dd${options.clamp ? ' class="is-clamp"' : ''}>${value}</dd></div>`).join('');
+  return `
+    <article class="fa-tile${section.wide || forceWide ? ' is-wide' : ''}${summary.off ? ' is-off' : ''}" data-settings-tile="${section.key}">
+      <span class="fa-tile__icon">${icon(section.icon)}</span>
+      <div class="fa-tile__main">
+        <div class="fa-tile__head">
+          <h3 class="fa-tile__title"><button type="button" class="fa-tile__button" data-open-settings="${section.key}" aria-haspopup="dialog" aria-describedby="${badgesId} ${summaryId}">${escapeHtml(section.title)}</button></h3>
+          <span class="fa-tile__badges" id="${badgesId}">${(summary.badges || []).join('')}</span>
+        </div>
+        <div class="fa-tile__summary" id="${summaryId}">
+          ${rows ? `<dl class="fa-tile__rows">${rows}</dl>` : ''}
+          ${summary.note ? `<p class="fa-tile__note">${escapeHtml(summary.note)}</p>` : ''}
+        </div>
+      </div>
+      <span class="fa-tile__go" aria-hidden="true">${icon('pen', 'ico--sm')}<span class="fa-tile__go-text">編集</span></span>
+    </article>`;
+}
+
+function renderSettingsTiles(form = getActiveForm()) {
+  const root = document.getElementById('settings-tiles');
+  if (!root) return;
+  document.getElementById('settings-lead')?.toggleAttribute('hidden', !form);
+  document.getElementById('settings-danger-zone')?.toggleAttribute('hidden', !form);
+  if (!form) {
+    root.innerHTML = `<div class="card"><div class="empty"><span class="empty__icon">${icon('sliders')}</span><span>フォームがありません。左の「新しいフォーム」から作成してください。</span></div></div>`;
+    return;
+  }
+  const sections = visibleSettingsSections(form);
+  const halves = sections.filter((section) => !section.wide);
+  // 半分幅のボタンが奇数のときは、最後の1つを横いっぱいにする
+  const lastHalf = halves.length % 2 === 1 ? halves[halves.length - 1].key : '';
+  root.innerHTML = sections.map((section) => settingsTileHtml(section, form, section.key === lastHalf)).join('');
+}
+
+function flashSettingsTile(key) {
+  const tile = document.querySelector(`[data-settings-tile="${key}"]`);
+  if (!tile) return;
+  tile.classList.remove('is-saved');
+  void tile.offsetWidth;
+  tile.classList.add('is-saved');
+  window.setTimeout(() => tile.classList.remove('is-saved'), 1200);
+}
+
+const settingsDialogOf = (key) => document.getElementById(`settings-dialog-${key}`);
+const settingsInputsOf = (dialog) => Array.from(dialog?.querySelector('form')?.elements || []).filter((el) => el.name && !el.disabled);
+const serializeSettingsDialog = (dialog) => JSON.stringify(settingsInputsOf(dialog).map((el) => [el.name, el.type === 'checkbox' ? el.checked : el.value]));
+
+function fillSettingsDialog(dialog, section, form) {
+  const { elements } = dialog.querySelector('form');
+  if (section.key === 'basic') elements.folder_id.innerHTML = buildFolderOptions(form.folder_id || null);
+  section.fields.forEach((name) => {
+    const el = elements[name];
+    if (!el) return;
+    const value = formSettingValue(form, name);
+    if (el.type === 'checkbox') el.checked = Boolean(value);
+    else el.value = value === null || value === undefined ? '' : String(value);
   });
+}
+
+function readSettingsDialog(dialog, section) {
+  const { elements } = dialog.querySelector('form');
+  const changes = {};
+  section.fields.forEach((name) => {
+    const el = elements[name];
+    if (!el || el.disabled) return;
+    if (el.type === 'checkbox') {
+      changes[name] = el.checked;
+    } else if (name === 'folder_id') {
+      changes[name] = Number(el.value || 0) || null;
+    } else if (name === 'roster_fiscal_year') {
+      changes[name] = Number(el.value || 0) || '';
+    } else if (Object.prototype.hasOwnProperty.call(SETTING_NUMBER_FALLBACKS, name)) {
+      changes[name] = Number(el.value || SETTING_NUMBER_FALLBACKS[name]);
+    } else {
+      changes[name] = el.value;
+    }
+  });
+  return changes;
+}
+
+function showSettingsDialogError(dialog, message) {
+  const box = dialog.querySelector('[data-settings-error]');
+  if (!box) return;
+  box.className = 'alert alert--danger';
+  box.innerHTML = `${icon('x-circle')}<div class="alert__body"><strong class="alert__title">保存できませんでした</strong><span></span></div>`;
+  box.querySelector('.alert__body > span').textContent = message;
+  box.scrollIntoView({ block: 'nearest' });
+}
+
+function hideSettingsDialogError(dialog) {
+  const box = dialog.querySelector('[data-settings-error]');
+  if (!box) return;
+  box.className = 'alert hidden';
+  box.textContent = '';
+}
+
+function setSettingsDialogBusy(dialog, busy) {
+  dialog.__busy = busy;
+  dialog.querySelectorAll('button').forEach((button) => { button.disabled = busy; });
+  dialog.querySelector('button[type="submit"]')?.classList.toggle('is-loading', busy);
+}
+
+function openSettingsDialog(key) {
+  const form = getActiveForm();
+  const section = settingsSection(key);
+  const dialog = settingsDialogOf(key);
+  if (!form || !section || !dialog || dialog.open) return;
+  if (section.only && section.only !== formTypeOf(form)) return;
+  fillSettingsDialog(dialog, section, form);
+  hideSettingsDialogError(dialog);
+  if (key === 'distribution') {
+    renderDistributionFileStatus(form);
+    setDistributionFilesNote();
+    const fileInput = document.getElementById('distribution-file-input');
+    if (fileInput) fileInput.value = '';
+  }
+  dialog.__formId = form.id;
+  dialog.__snapshot = serializeSettingsDialog(dialog);
+  const first = settingsInputsOf(dialog).find((el) => !el.closest('[hidden]'));
+  UI.openModal(dialog, first ? { focus: first } : {});
+}
+
+// 変更があれば、破棄してよいか確かめてから閉じる
+async function requestCloseSettingsDialog(dialog) {
+  if (!dialog.open || dialog.__busy || dialog.__asking) return;
+  if (serializeSettingsDialog(dialog) !== dialog.__snapshot) {
+    dialog.__asking = true;
+    const ok = await UI.confirm({
+      title: '変更を破棄しますか？',
+      message: 'このダイアログで変えた内容は、まだ保存されていません。',
+      okText: '破棄して閉じる',
+      cancelText: '編集に戻る',
+      tone: 'warning',
+    });
+    dialog.__asking = false;
+    if (!ok) return;
+  }
+  UI.closeModal(dialog);
+}
+
+async function saveSettingsDialog(dialog) {
+  if (dialog.__busy) return;
+  const key = dialog.dataset.settingsDialog;
+  const section = settingsSection(key);
+  const form = getActiveForm();
+  if (!section || !form || form.id !== dialog.__formId) return;
+  hideSettingsDialogError(dialog);
+  const changes = readSettingsDialog(dialog, section);
+  setSettingsDialogBusy(dialog, true);
+  let result;
+  try {
+    result = await apiPost('api/admin_forms.php', { action: 'update_settings', form_id: form.id, changes });
+  } catch (error) {
+    result = { ok: false, message: describeApiError(error).message };
+  } finally {
+    setSettingsDialogBusy(dialog, false);
+  }
+  if (!result.ok) {
+    // ダイアログは閉じずに、その場で理由を出す（入力した内容はそのまま）
+    showSettingsDialogError(dialog, result.message || '保存に失敗しました。');
+    return;
+  }
+
+  if (result.form && Object.prototype.hasOwnProperty.call(changes, 'folder_id')) expandFolderPath(result.form.folder_id);
+  mergeUpdatedForm(result);
+  await UI.closeModal(dialog);
+  flashSettingsTile(key);
+  showFlashMessage(`「${section.title}」を保存しました。`, 'success', { duration: 3200 });
+}
+
+function bindSettingsDialogs() {
+  document.querySelectorAll('dialog[data-settings-dialog]').forEach((dialog) => {
+    const key = dialog.dataset.settingsDialog;
+    dialog.querySelector('form')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      saveSettingsDialog(dialog);
+    });
+    // data-static で共通 UI の Esc・外側クリックの閉じ方を止め、変更があれば確かめてから閉じる
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      requestCloseSettingsDialog(dialog);
+    });
+    dialog.addEventListener('click', (event) => {
+      const cancel = event.target instanceof Element && event.target.closest('[data-settings-cancel]');
+      if (cancel || (event.target === dialog && dialog.__downOnBackdrop)) requestCloseSettingsDialog(dialog);
+    });
+    // 保存するとボタンを描き直すので、開いたボタンは消えている。描き直したボタンへ戻す
+    dialog.addEventListener('ui:close', () => {
+      const active = document.activeElement;
+      // 閉じた直後は、閉じたダイアログの中にフォーカスが残っていることがある
+      if (!active || active === document.body || dialog.contains(active)) {
+        document.querySelector(`#settings-tiles [data-open-settings="${key}"]`)?.focus({ preventScroll: true });
+      }
+    });
+  });
+  // ブラウザーが Esc の2回押しなどで直接閉じたときも、画面のスクロールの固定を戻す
+  document.addEventListener('close', (event) => {
+    if (event.target instanceof HTMLDialogElement && !document.querySelector('dialog[open]')) {
+      document.documentElement.classList.remove('has-modal');
+    }
+  }, true);
+}
+
+// 選んだフォーム（ない場合は null）を画面全体に出す
+function renderActiveForm(form) {
+  renderFormList();
+  renderWorkspaceHeader(form);
+  renderSelectedFormSidebar(form);
+  renderOverview(form);
+  renderSettingsTiles(form);
+  renderDistributionFileStatus(form);
+  fillFieldsEditor(form);
+  syncFormTypeVisibility(formTypeOf(form));
+  // フォームがないときは、開く先のない「編集」や追加項目の操作を押せなくする
+  document.querySelectorAll('[data-workspace-panel="overview"] [data-open-settings], #add-field-button, #fields-editor button[type="submit"]')
+    .forEach((button) => { button.disabled = !form; });
+}
+
+// フォームが1つもないとき（最後のフォームを削除したときなど）
+function showNoFormState() {
+  adminState.activeFormId = 0;
+  adminState.entriesResult = null;
+  adminState.activeEntryId = 0;
+  adminState.activeEntryHistory = null;
+  renderActiveForm(null);
+  renderEntrySummaryBlock({ total_count: 0, filtered_count: 0, status_counts: [] });
+  renderEntryList([]);
 }
 
 function renderStatusSummary(root, statusCounts = []) {
@@ -1699,27 +2046,17 @@ async function loadForms(selectId = null) {
     adminState.activeFormId = adminState.forms[0]?.id || 0;
   }
 
-  const activeForm = getActiveForm();
-  if (activeForm) expandFolderPath(activeForm.folder_id);
+  const current = getActiveForm();
+  if (current) expandFolderPath(current.folder_id);
   refreshFolderSelects();
-  renderFormList();
-
-  const current = activeForm;
-  renderWorkspaceHeader(current);
-  renderSelectedFormSidebar(current);
-  renderOverview(current);
-  fillEditor(current);
+  setWorkspaceButtonsDisabled(false);
 
   if (current) {
-    setWorkspaceButtonsDisabled(false);
+    renderActiveForm(current);
     switchWorkspaceTab(adminState.activeWorkspaceTab);
     await loadEntries(current.id, null, true);
   } else {
-    adminState.entriesResult = null;
-    adminState.activeEntryId = 0;
-    setWorkspaceButtonsDisabled(false);
-    renderEntrySummaryBlock({ total_count: 0, filtered_count: 0, status_counts: [] });
-    renderEntryList([]);
+    showNoFormState();
   }
 }
 
@@ -1733,31 +2070,23 @@ async function selectFormById(formId) {
   adminState.activeEntryId = 0;
   adminState.activeEntryHistory = null;
   expandFolderPath(form.folder_id);
-  renderFormList();
-  renderWorkspaceHeader(form);
-  renderSelectedFormSidebar(form);
-  renderOverview(form);
-  fillEditor(form);
+  renderActiveForm(form);
   // activeWorkspaceTabは変更せず、フォームだけを差し替える。
   switchWorkspaceTab(adminState.activeWorkspaceTab);
   await loadEntries(form.id, null, false);
 }
 
 /* ---- 部員名簿フォーム（提出一覧は表示のみ。承認の正本は kintone管理サイト） ---- */
-function editorFormType() {
-  return document.getElementById('form-editor')?.elements?.form_type?.value === 'roster' ? 'roster' : 'standard';
-}
-
 /** フォームの種類（作成時に決めて変えない）に応じて、使わない設定・タブを隠す */
-function syncFormTypeVisibility(editor) {
-  if (!editor) return;
-  const isRoster = editor.elements.form_type.value === 'roster';
+function syncFormTypeVisibility(formType) {
+  const isRoster = formType === 'roster';
   const display = document.getElementById('form-type-display');
   if (display) display.textContent = isRoster ? '部員名簿' : '通常のフォーム';
   document.querySelectorAll('[data-roster-only], [data-standard-only]').forEach((node) => {
     const hidden = node.hasAttribute('data-roster-only') ? !isRoster : isRoster;
     node.hidden = hidden;
-    if (editor.contains(node)) {
+    // 隠した入力欄は保存しない（基本設定のダイアログの中）
+    if (node.closest('.fa-setting-dialog')) {
       node.querySelectorAll('input, select, textarea').forEach((input) => { input.disabled = hidden; });
     }
   });
@@ -1995,33 +2324,9 @@ async function deleteCurrentEntry(entryId) {
   await loadEntries(adminState.activeFormId, getEntryFilterValues(), false);
 }
 
-function startNewFormMode(seed = {}) {
-  adminState.activeFormId = 0;
-  adminState.entriesResult = null;
-  adminState.activeEntryId = 0;
-  adminState.activeEntryHistory = null;
-  renderFormList();
-  renderWorkspaceHeader(null);
-  renderSelectedFormSidebar(null);
-  renderOverview(null);
-  fillEditor(null);
-  const editor = document.getElementById('form-editor');
-  if (editor) {
-    editor.elements.name.value = seed.name || '';
-    if (editor.elements.folder_id) editor.elements.folder_id.value = seed.folderId ? String(seed.folderId) : '';
-    editor.elements.form_type.value = seed.formType === 'roster' ? 'roster' : 'standard';
-    if (seed.formType === 'roster') {
-      // 部員名簿は日付入力・添付を使わない
-      editor.elements.enable_date_field.checked = false;
-      editor.elements.allow_file_upload.checked = false;
-    }
-    syncFormTypeVisibility(editor);
-    syncSettingsSections(editor, { resetOpen: true });
-  }
-  renderEntrySummaryBlock({ total_count: 0, filtered_count: 0, status_counts: [] });
-  renderEntryList([]);
-  switchWorkspaceTab('settings');
-  editor?.elements?.name?.focus();
+// 4月始まりの年度（例：2027年3月は 2026年度）
+function currentFiscalYear(now = new Date()) {
+  return now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
 }
 
 // ダイアログは共通 UI のモーション付きモーダルで開閉する
@@ -2041,13 +2346,18 @@ function syncNewFormCreationMode() {
   const mode = form.elements.creation_mode.value;
   copyField.classList.toggle('hidden', mode !== 'copy');
   document.getElementById('new-form-type-field')?.classList.toggle('hidden', mode === 'copy');
+  // 空の部員名簿フォームは、対象年度を決めてから作る
+  const needsYear = mode === 'blank' && form.elements.form_type.value === 'roster';
+  document.getElementById('new-form-roster-year-field')?.classList.toggle('hidden', !needsYear);
+  form.elements.roster_fiscal_year.disabled = !needsYear;
+  form.elements.roster_fiscal_year.required = needsYear;
   const source = adminState.forms.find((item) => item.id === Number(form.elements.source_form_id.value || 0));
   const hint = document.getElementById('copy-source-type-hint');
   if (hint) {
     const type = source?.settings?.form_type === 'roster' ? '部員名簿' : '通常のフォーム';
     hint.textContent = `回答・履歴・ファイルはコピーされません。コピーは非公開で、コピー元と同じ種類（${type}）で作成されます。`;
   }
-  submitButton.textContent = mode === 'copy' ? '非公開でコピー' : '作成を開始';
+  submitButton.textContent = mode === 'copy' ? '非公開でコピー' : '非公開で作成';
 }
 
 function openNewFormDialog() {
@@ -2069,6 +2379,7 @@ function openNewFormDialog() {
 
   const copyModeInput = form.querySelector('input[name="creation_mode"][value="copy"]');
   if (copyModeInput) copyModeInput.disabled = adminState.forms.length === 0;
+  form.elements.roster_fiscal_year.value = String(currentFiscalYear());
   syncNewFormCreationMode();
   openAdminDialog('new-form-dialog');
   window.setTimeout(() => form.elements.name.focus(), 0);
@@ -2085,34 +2396,34 @@ async function submitNewFormDialog(event) {
     return;
   }
 
-  if (form.elements.creation_mode.value === 'blank') {
-    closeAdminDialog('new-form-dialog');
-    startNewFormMode({ name, folderId, formType: form.elements.form_type.value });
-    showFlashMessage('基本設定を確認し、「設定を保存」で作成を完了してください。', 'info', {
-      title: '新しいフォームを編集中',
-      duration: 4200,
-    });
-    return;
-  }
-
-  const sourceFormId = Number(form.elements.source_form_id.value || 0);
-  if (!sourceFormId) {
-    setMessage(message, 'コピー元のフォームを選択してください。', 'error');
-    return;
+  // 空のフォームもコピーも、その場で非公開のフォームとして作り、基本設定タブで開く
+  const isCopy = form.elements.creation_mode.value === 'copy';
+  let payload;
+  if (isCopy) {
+    const sourceFormId = Number(form.elements.source_form_id.value || 0);
+    if (!sourceFormId) {
+      setMessage(message, 'コピー元のフォームを選択してください。', 'error');
+      return;
+    }
+    payload = { action: 'copy', source_form_id: sourceFormId, name, folder_id: folderId };
+  } else {
+    const formType = form.elements.form_type.value === 'roster' ? 'roster' : 'standard';
+    payload = {
+      action: 'create',
+      name,
+      folder_id: folderId,
+      form_type: formType,
+      roster_fiscal_year: formType === 'roster' ? (Number(form.elements.roster_fiscal_year.value || 0) || '') : '',
+    };
   }
 
   const submitButton = document.getElementById('create-form-confirm-button');
   submitButton.disabled = true;
-  setMessage(message, 'フォームをコピーしています...', 'info');
+  setMessage(message, isCopy ? 'フォームをコピーしています...' : 'フォームを作成しています...', 'info');
   try {
-    const result = await apiPost('api/admin_forms.php', {
-      action: 'copy',
-      source_form_id: sourceFormId,
-      name,
-      folder_id: folderId,
-    });
+    const result = await apiPost('api/admin_forms.php', payload);
     if (!result.ok) {
-      setMessage(message, result.message || 'フォームのコピーに失敗しました。', 'error');
+      setMessage(message, result.message || (isCopy ? 'フォームのコピーに失敗しました。' : 'フォームの作成に失敗しました。'), 'error');
       return;
     }
     adminState.forms = result.forms || [];
@@ -2122,8 +2433,8 @@ async function submitNewFormDialog(event) {
     adminState.activeWorkspaceTab = 'settings';
     await selectFormById(result.form.id);
     renderOverallStats();
-    showFlashMessage(result.message || 'フォームをコピーしました。', 'success', {
-      title: 'コピーを作成しました',
+    showFlashMessage(result.message || (isCopy ? 'フォームをコピーしました。' : 'フォームを作成しました。'), 'success', {
+      title: isCopy ? 'コピーを作成しました' : 'フォームを作成しました',
       duration: 4800,
     });
   } catch (error) {
@@ -2238,16 +2549,22 @@ function buildLatestAttachmentsUrl() {
   return `api/download_latest_attachments.php?${params.toString()}`;
 }
 
-// 配布ファイルのアップロード（複数可）
+// 配布資料のダイアログの中の案内（ファイルの追加・削除は「保存」とは別に、その場で反映する）
+function setDistributionFilesNote(text = '', tone = '') {
+  const note = document.getElementById('distribution-files-note');
+  if (!note) return;
+  note.textContent = text || 'ファイルの追加・削除は「保存」を押さなくても、その場で反映されます。';
+  note.classList.toggle('is-done', tone === 'success');
+  note.classList.toggle('is-error', tone === 'error');
+}
+
+// 配布ファイルのアップロード（複数可）。結果はダイアログの中に出す（トーストはダイアログの後ろに隠れるため）
 async function uploadDistributionFile() {
   const activeForm = getActiveForm();
   const fileInput = document.getElementById('distribution-file-input');
-  if (!activeForm?.id) {
-    showFlashMessage('先にフォームを保存してから配布ファイルを登録してください。', 'info', { title: 'フォーム未保存' });
-    return;
-  }
+  if (!activeForm?.id) return;
   if (!fileInput?.files?.length) {
-    showFlashMessage('アップロードする配布ファイルを選択してください。', 'info', { title: 'ファイル未選択' });
+    setDistributionFilesNote('アップロードするファイルを選んでください。', 'error');
     return;
   }
 
@@ -2259,14 +2576,14 @@ async function uploadDistributionFile() {
   try {
     const result = await apiPostForm('api/admin_upload_distribution_files.php', formData, { timeoutMs: 180000 });
     if (!result.ok) {
-      showFlashMessage(result.message || '配布ファイルの保存に失敗しました。', 'error', { title: '保存できませんでした' });
+      setDistributionFilesNote(result.message || '配布ファイルの保存に失敗しました。', 'error');
       return;
     }
     fileInput.value = '';
-    showFlashMessage(result.message || '配布ファイルを保存しました。', 'success', { title: '配布ファイルを更新しました' });
     mergeUpdatedForm(result);
+    setDistributionFilesNote(`${result.message || '配布ファイルを追加しました。'}「保存」を押さなくても、すでに反映されています。`, 'success');
   } catch (error) {
-    showFlashMessage(describeApiError(error).message, 'error', { title: '通信エラー' });
+    setDistributionFilesNote(describeApiError(error).message, 'error');
   } finally {
     if (button) { button.disabled = false; button.classList.remove('is-loading'); }
   }
@@ -2277,7 +2594,7 @@ async function deleteDistributionFile(fileId) {
   if (!activeForm?.id || !fileId) return;
   const ok = await UI.confirm({
     title: '配布ファイルを削除しますか？',
-    message: '利用者画面からもダウンロードできなくなります。',
+    message: '利用者画面からもダウンロードできなくなります。「保存」を押さなくても、すぐに削除されます。',
     okText: '削除する',
     tone: 'danger',
   });
@@ -2289,13 +2606,17 @@ async function deleteDistributionFile(fileId) {
   try {
     const result = await apiPostForm('api/admin_delete_distribution_file.php', formData);
     if (!result.ok) {
-      showFlashMessage(result.message || '配布ファイルの削除に失敗しました。', 'error', { title: '削除できませんでした' });
+      setDistributionFilesNote(result.message || '配布ファイルの削除に失敗しました。', 'error');
       return;
     }
-    showFlashMessage(result.message || '配布ファイルを削除しました。', 'success', { title: '配布ファイルを削除しました' });
     mergeUpdatedForm(result);
+    setDistributionFilesNote(`${result.message || '配布ファイルを削除しました。'}「保存」を押さなくても、すでに反映されています。`, 'success');
+    // 押した削除ボタンは一覧の描き直しで消えるので、ダイアログの中のファイル選択へ移す
+    if (!document.activeElement || document.activeElement === document.body) {
+      document.getElementById('distribution-file-input')?.focus({ preventScroll: true });
+    }
   } catch (error) {
-    showFlashMessage(describeApiError(error).message, 'error', { title: '通信エラー' });
+    setDistributionFilesNote(describeApiError(error).message, 'error');
   }
 }
 
@@ -2311,6 +2632,13 @@ function bindEvents() {
       switchWorkspaceTab(button.dataset.switchWorkspace);
     });
   });
+
+  // 基本設定のボタン（描き直すので委譲で受ける）と、概要の「編集」から設定のダイアログを開く
+  document.addEventListener('click', (event) => {
+    const opener = event.target instanceof Element ? event.target.closest('[data-open-settings]') : null;
+    if (opener) openSettingsDialog(opener.dataset.openSettings);
+  });
+  bindSettingsDialogs();
 
   document.getElementById('form-search')?.addEventListener('input', (event) => {
     adminState.formSearch = event.target.value;
@@ -2335,7 +2663,7 @@ function bindEvents() {
     button.addEventListener('click', () => closeAdminDialog(button.dataset.closeDialog));
   });
   document.getElementById('new-form-dialog-form')?.addEventListener('change', (event) => {
-    if (['creation_mode', 'source_form_id'].includes(event.target.name)) syncNewFormCreationMode();
+    if (['creation_mode', 'source_form_id', 'form_type'].includes(event.target.name)) syncNewFormCreationMode();
   });
   document.getElementById('new-form-dialog-form')?.addEventListener('submit', submitNewFormDialog);
   document.getElementById('folder-editor')?.addEventListener('submit', submitFolderDialog);
@@ -2378,7 +2706,7 @@ function bindEvents() {
     if (adminState.activeFormId > 0) {
       await selectFormById(adminState.activeFormId);
     } else {
-      startNewFormMode();
+      showNoFormState();
     }
 
     showFlashMessage(result.message || 'フォームを削除しました。', 'success', { title: 'フォームを削除しました', duration: 3600 });
@@ -2456,14 +2784,6 @@ function bindEvents() {
     if (!adminState.activeFormId) return;
     await loadEntries(adminState.activeFormId, null, true);
   });
-
-  const settingsEditor = document.getElementById('form-editor');
-  ['input', 'change'].forEach((type) => settingsEditor?.addEventListener(type, () => syncSettingsSections(settingsEditor)));
-  // 閉じた設定の中に入力の誤りがあれば、その設定を開いて見えるようにする
-  settingsEditor?.addEventListener('invalid', (event) => {
-    const section = event.target.closest('details');
-    if (section) section.open = true;
-  }, true);
 
   document.getElementById('entry-filter-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -2578,6 +2898,8 @@ function bindEvents() {
     const typing = active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.isContentEditable);
     const isShortcut = ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') || (event.key === '/' && !typing);
     if (!isShortcut) return;
+    // ダイアログを開いている間は、後ろの検索欄を開かない
+    if (document.querySelector('dialog[open]')) return;
     event.preventDefault();
     const shell = document.querySelector('.app-shell');
     if (window.matchMedia('(max-width: 1023px)').matches) shell?.classList.add('is-nav-open');
@@ -2586,57 +2908,24 @@ function bindEvents() {
     else document.getElementById('form-search')?.focus();
   });
 
-  document.getElementById('form-editor')?.addEventListener('submit', async (event) => {
+  // 追加項目タブの保存。追加項目だけを保存し、基本設定には触れない
+  document.getElementById('fields-editor')?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const form = event.currentTarget;
+    const form = getActiveForm();
     const message = document.getElementById('admin-message');
-    const payload = {
-      action: 'save',
-      form: {
-        id: Number(form.elements.id.value || 0),
-        name: form.elements.name.value,
-        slug: form.elements.slug.value,
-        description: form.elements.description.value,
-        folder_id: Number(form.elements.folder_id?.value || 0) || null,
-        is_active: form.elements.is_active.checked,
-        sort_order: Number(form.elements.sort_order.value || 0),
-        enable_date_field: form.elements.enable_date_field.checked,
-        date_required: form.elements.date_required.checked,
-        date_label: form.elements.date_label.value,
-        allow_file_upload: form.elements.allow_file_upload.checked,
-        file_required: form.elements.file_required.checked,
-        file_label: form.elements.file_label.value,
-        allowed_extensions: form.elements.allowed_extensions.value,
-        max_upload_size_mb: Number(form.elements.max_upload_size_mb.value || 5),
-        max_upload_files: Number(form.elements.max_upload_files?.value || 1),
-        distribution_enabled: form.elements.distribution_enabled?.checked || false,
-        distribution_title: form.elements.distribution_title?.value || '',
-        distribution_body: form.elements.distribution_body?.value || '',
-        distribution_download_label: form.elements.distribution_download_label?.value || '資料をダウンロード',
-        public_start_date: form.elements.public_start_date.value,
-        public_start_time: form.elements.public_start_time.value,
-        public_end_date: form.elements.public_end_date.value,
-        public_end_time: form.elements.public_end_time.value,
-        submit_button_label: form.elements.submit_button_label.value,
-        completion_message: form.elements.completion_message.value,
-        form_type: form.elements.form_type?.value || 'standard',
-        roster_fiscal_year: Number(form.elements.roster_fiscal_year?.value || 0) || '',
-        roster_phone_required_scope: form.elements.roster_phone_required_scope?.value || 'officers',
-        roster_phone_required_manager: form.elements.roster_phone_required_manager?.checked || false,
-        roster_officer_sync: form.elements.roster_officer_sync?.checked || false,
-        roster_review_notify: form.elements.roster_review_notify?.checked || false,
-      },
-      fields: collectFields(),
-    };
+    if (!form?.id) {
+      showFlashMessage('追加項目を保存するフォームを選択してください。', 'info', { title: 'フォーム未選択' });
+      return;
+    }
 
-    const submitButtons = Array.from(form.querySelectorAll('button[type="submit"]'));
+    const submitButtons = Array.from(event.currentTarget.querySelectorAll('button[type="submit"]'));
     const submitter = event.submitter || submitButtons[0];
     submitter?.classList.add('is-loading');
     submitButtons.forEach((b) => { b.disabled = true; });
     clearMessage(message);
     let result;
     try {
-      result = await apiPost('api/admin_forms.php', payload);
+      result = await apiPost('api/admin_forms.php', { action: 'save_fields', form_id: form.id, fields: collectFields() });
     } catch (error) {
       result = { ok: false, message: describeApiError(error).message };
     } finally {
@@ -2649,21 +2938,10 @@ function bindEvents() {
       return;
     }
 
-    showFlashMessage(result.message || '保存しました。', 'success', { title: 'フォーム設定を更新しました', duration: 3200 });
-    adminState.forms = result.forms || [];
-    adminState.folders = result.folders || adminState.folders;
-    adminState.activeFormId = result.form?.id || adminState.activeFormId;
-    expandFolderPath(result.form?.folder_id);
-    refreshFolderSelects();
-    renderOverallStats();
-    renderFormList();
-    renderWorkspaceHeader(result.form || getActiveForm());
-    renderSelectedFormSidebar(result.form || getActiveForm());
-    renderOverview(result.form || getActiveForm());
-    fillEditor(result.form || getActiveForm());
-    if (adminState.activeFormId > 0) {
-      await loadEntries(adminState.activeFormId, null, false);
-    }
+    showFlashMessage(result.message || '追加項目を保存しました。', 'success', { title: '追加項目を更新しました', duration: 3200 });
+    mergeUpdatedForm(result);
+    fillFieldsEditor(getActiveForm());
+    await loadEntries(form.id, null, false);
   });
 }
 
